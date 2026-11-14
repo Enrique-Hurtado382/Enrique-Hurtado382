@@ -2,6 +2,7 @@ import { getEdit, nombreArchivo } from '../catalog.js';
 import { progresoEdit } from '../storage.js';
 import { abrirGaleria, esNativo } from '../native.js';
 import { colorToma, enlazarTimeline, esc, ICONOS_UI, seg, textoSegmento, timelineHTML } from '../ui.js';
+import { montarEjemplo } from '../ejemplo.js';
 
 export function montaje(root, { params, ir }) {
   const edit = getEdit(params[0]);
@@ -80,5 +81,16 @@ export function montaje(root, { params, ir }) {
   root.querySelector('[data-atras]').addEventListener('click', () => ir(`#/edit/${edit.id}`, true));
   root.querySelector('[data-rodar]').addEventListener('click', () => ir(`#/edit/${edit.id}`, true));
   root.querySelector('[data-galeria]')?.addEventListener('click', () => abrirGaleria());
-  enlazarTimeline(root, edit, root.querySelector('.tl-info'));
+  let pararTramo = null;
+  enlazarTimeline(root, edit, root.querySelector('.tl-info'), async (s) => {
+    if (pararTramo) pararTramo();
+    pararTramo = null;
+    const t = s.toma ? edit.tomas.find((x) => x.id === s.toma) : null;
+    if (!t) return;
+    const caja = document.createElement('div');
+    caja.className = 'tl-ejemplo';
+    root.querySelector('.tl-info').appendChild(caja);
+    pararTramo = await montarEjemplo(caja, edit, t, { clase: 'tl-player' });
+    if (!pararTramo) caja.remove();
+  });
 }

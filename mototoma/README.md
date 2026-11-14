@@ -13,7 +13,9 @@ Funciona sin internet y sin coste: no usa ninguna API de pago.
 
 ## Instalar el APK
 
-1. Copia `apk/MotoToma-1.1.apk` al móvil (o descárgalo desde GitHub en el móvil).
+El APK no está en este repositorio: incluye clips de los edits de referencia, que son vídeos de otros creadores, y el repositorio es público. Se entrega aparte.
+
+1. Copia el APK al móvil.
 2. Ábrelo. Android pedirá permitir "instalar apps de origen desconocido" para tu navegador o gestor de archivos.
 3. La primera vez que abras la cámara, acepta los permisos de cámara y micrófono.
 
@@ -47,6 +49,7 @@ Los cinco primeros salen del análisis fotograma a fotograma de los edits que co
 - **Cuenta atrás, parada automática** cuando ya tienes los segundos necesarios, y **bloqueo de orientación** mientras grabas.
 - **Revisión automática** de cada toma: duración, dirección, velocidad, temblor, inclinación y horizonte.
 - **Guardado en la galería** en `Movies/MotoToma`, con nombres ordenados: `MotoToma_<edit>_T03_<toma>_<fecha>.mp4`.
+- **Ejemplo en vídeo de cada toma**: en la ficha del edit, la imagen de cada toma abre el trozo del edit original que le corresponde, en bucle. En la cámara aparece en una ventanita (se amplía al tocarla) y también en la ficha de la toma y en la línea de tiempo.
 - **Guía de montaje**: línea de tiempo con los golpes del ritmo y el drop, paso a paso para CapCut, ajustes de color y efectos.
 - **Calidad hasta 4K y 60 fps**: en Ajustes eliges 4K, 2K, 1080p o 720p, y 30, 60 fps o automático. El botón "Comprobar mi cámara" te dice qué combinaciones da tu móvil a la app. Durante la grabación, la cámara muestra la calidad real y avisa si es menor que la pedida.
 
@@ -82,6 +85,16 @@ mototoma/
 │   └── app/src/main/java/com/enriquehurtado/mototoma/MotoNativePlugin.java
 └── test/
 ```
+
+### Clips de ejemplo
+
+Los clips de ejemplo no se publican. Para generarlos en tu copia:
+
+```bash
+node scripts/cortar-ejemplos.mjs orbita-nocturna=/ruta/edit-cfmoto.mp4 hora-dorada=/ruta/edit-bmw.mp4 …
+```
+
+El script ajusta cada corte de la línea de tiempo al cambio de plano real del vídeo, une las apariciones de cada toma y guarda clips WebM pequeños en `ejemplos-privados/` (ignorada por git). `npm run build` los mete en la app si existen. Sin ellos, la app saca los ejemplos del vídeo de referencia que cargues en la ficha del edit.
 
 ### Añadir un edit nuevo
 

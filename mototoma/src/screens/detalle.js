@@ -3,6 +3,7 @@ import { portada } from '../art.js';
 import { capturarFotograma } from '../analyzer.js';
 import { ajustes, borrarImagenes, guardarAjustes, guardarImagen, leerImagen, progresoEdit, reiniciarEdit } from '../storage.js';
 import { colorToma, enlazarTimeline, esc, formatoDe, ICONOS_UI, seg, timelineHTML, toast } from '../ui.js';
+import { abrirEjemplo, borrarVideoReferencia, guardarVideoReferencia, hayEjemplos, montarEjemplo, olvidarReferencia, posterEjemplo } from '../ejemplo.js';
 
 export function describirMovimiento(mov) {
   const base = MOVIMIENTOS[mov.tipo] || mov.tipo;
@@ -53,6 +54,9 @@ async function procesarReferencia(edit, archivo, alProgreso) {
       }
       alProgreso(n / tomas.length);
     }
+    // se guarda también el vídeo para ver los ejemplos de cada toma
+    await guardarVideoReferencia(edit.id, archivo);
+    olvidarReferencia(edit.id);
     return { n, duracion: video.duration };
   } finally {
     URL.revokeObjectURL(url);
@@ -122,10 +126,14 @@ export function detalle(root, { params, ir }) {
 
       <section class="section">
         <h2>Tomas que vas a grabar</h2>
+        <p class="muted small" data-aviso-ejemplos hidden>Toca la imagen de una toma para ver el ejemplo en vídeo.</p>
         ${edit.tomas.map((t, i) => {
           const hecho = p[t.id];
-          return `<button class="shot" data-rodar="${i}">
-            <div class="shot-num" style="background:${colorToma(edit, t.id)}">${i + 1}</div>
+          return `<div class="shot">
+            <button class="shot-media" data-ver="${i}" aria-label="Ver ejemplo de la toma ${i + 1}">
+              <div class="shot-num" style="background:${colorToma(edit, t.id)}">${i + 1}</div>
+            </button>
+            <button class="shot-main" data-rodar="${i}">
             <div>
               <h3>${esc(t.nombre)}</h3>
               <p>${esc(t.objetivo)}</p>
@@ -137,14 +145,15 @@ export function detalle(root, { params, ir }) {
               </div>
             </div>
             <div class="shot-state ${hecho ? 'done' : ''}">${hecho ? '✓ Grabada' : 'Grabar'}</div>
-          </button>`;
+            </button>
+          </div>`;
         }).join('')}
       </section>
 
       ${conRef ? `<section class="section">
         <h2>Vídeo de referencia</h2>
         <div class="panel">
-          <p style="margin-top:0">Si tienes el edit original en tu móvil, cárgalo. La app saca un fotograma de cada plano y lo muestra en transparencia mientras grabas, para que copies el encuadre exacto.</p>
+          <p style="margin-top:0">Si tienes el edit original en tu móvil, cárgalo. La app saca un fotograma de cada plano y lo muestra en transparencia mientras grabas, para que copies el encuadre exacto. Si la app no trae ejemplos de este edit, también los saca de aquí.</p>
           <p class="muted small">El vídeo no sale de tu móvil.</p>
           <div class="row">
             <button class="btn" data-ref>Cargar vídeo de referencia</button>
@@ -164,7 +173,7 @@ export function detalle(root, { params, ir }) {
     $('[data-atras]').addEventListener('click', () => ir('#/', true));
     root.querySelectorAll('[data-rodar]').forEach((b) => b.addEventListener('click', () => ir(`#/rodar/${edit.id}/${b.dataset.rodar}`)));
     $('[data-montaje]').addEventListener('click', () => ir(`#/montaje/${edit.id}`));
-    enlazarTimeline(root, edit, $('.tl-info'));
+    enlazarTimeline(root, edit, $('.tl-info'), (s) => mostrarEjemploTramo(s));
     root.querySelectorAll('[data-formato]').forEach((b) => b.addEventListener('click', () => {
       const a = ajustes();
       guardarAjustes({ formatos: { ...a.formatos, [edit.id]: b.dataset.formato } });
@@ -195,7 +204,10 @@ export function detalle(root, { params, ir }) {
       $('[data-ref]').addEventListener('click', () => input.click());
       quitar.addEventListener('click', async () => {
         await borrarImagenes(`ref:${edit.id}:`);
+        await borrarVideoReferencia(edit.id);
+        olvidarReferencia(edit.id);
         mostrar();
+        pintarMiniaturas();
       });
       input.addEventListener('change', async () => {
         const f = input.files?.[0];
@@ -216,7 +228,52 @@ export function detalle(root, { params, ir }) {
         btn.textContent = 'Cargar vídeo de referencia';
         input.value = '';
         mostrar();
+        pintarMiniaturas();
       });
+    }
+
+    // Ejemplos: miniaturas de cada toma y ventana con el vídeo
+    async function pintarMiniaturas() {
+      const hay = await hayEjemplos(edit);
+      const aviso = root.querySelector('[data-aviso-ejemplos]');
+      if (aviso) aviso.hidden = !hay;
+      for (const [i, t] of edit.tomas.entries()) {
+        const caja = root.querySelector(`[data-ver="${i}"]`);
+        if (!caja) continue;
+        caja.querySelector('img')?.remove();
+        caja.classList.remove('con-ejemplo');
+        if (!hay) continue;
+        const src = (await posterEjemplo(edit, t)) || (await leerImagen(`ref:${edit.id}:${t.id}`));
+        if (!src || !caja.isConnected) continue;
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        caja.prepend(img);
+        caja.classList.add('con-ejemplo');
+      }
+    }
+    pintarMiniaturas();
+    root.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', async () => {
+      const i = Number(b.dataset.ver);
+      if (!b.classList.contains('con-ejemplo')) {
+        ir(`#/rodar/${edit.id}/${i}`);
+        return;
+      }
+      abrirEjemplo(root, edit, edit.tomas[i], { numero: i + 1, alGrabar: () => ir(`#/rodar/${edit.id}/${i}`) });
+    }));
+
+    let pararTramo = null;
+    async function mostrarEjemploTramo(s) {
+      if (pararTramo) pararTramo();
+      pararTramo = null;
+      const t = s.toma ? edit.tomas.find((x) => x.id === s.toma) : null;
+      if (!t) return;
+      const info = $('.tl-info');
+      const caja = document.createElement('div');
+      caja.className = 'tl-ejemplo';
+      info.appendChild(caja);
+      pararTramo = await montarEjemplo(caja, edit, t, { clase: 'tl-player' });
+      if (!pararTramo) caja.remove();
     }
   };
   pintar();

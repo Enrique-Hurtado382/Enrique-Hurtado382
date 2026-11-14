@@ -1,3 +1,7 @@
 node_modules/
 www/
 android/app/src/main/assets/public/
+# Clips de vídeos de otros creadores: solo para uso personal, no se publican
+ejemplos-privados/
+# El APK incluye esos clips: se entrega aparte, no se sube al repositorio
+apk/

@@ -39,7 +39,7 @@ export function pantallaAjustes(root, { ir }) {
     <section class="section">
       <h2>Sobre MotoToma</h2>
       <div class="panel small">
-        <p style="margin-top:0">Versión 1.1. Los edits "De tus vídeos" se crearon analizando fotograma a fotograma los edits que compartiste: cortes, duración de cada plano, ritmo y efectos.</p>
+        <p style="margin-top:0">Versión 1.2. Los edits "De tus vídeos" se crearon analizando fotograma a fotograma los edits que compartiste: cortes, duración de cada plano, ritmo y efectos.</p>
         <p>La guía usa los sensores del móvil (inclinación, giro y temblor) y el movimiento de la imagen. Todo funciona sin internet y sin coste.</p>
       </div>
     </section>

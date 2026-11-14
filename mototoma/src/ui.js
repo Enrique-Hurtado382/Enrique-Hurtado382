@@ -44,6 +44,7 @@ export const ICONOS_UI = {
   cuadricula: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>',
   ant: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   sig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  ejemplo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>',
   galeria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
 };
 
@@ -100,12 +101,14 @@ export function textoSegmento(edit, s) {
   return `<b>${seg(s.desde)} – ${seg(s.hasta)}</b> · ${esc(n)}${s.nota ? `<br><span class="muted small">${esc(s.nota)}</span>` : ''}`;
 }
 
-export function enlazarTimeline(root, edit, info) {
+export function enlazarTimeline(root, edit, info, alElegir = null) {
   root.querySelectorAll('.tl-seg').forEach((b) => {
     b.addEventListener('click', () => {
       root.querySelectorAll('.tl-seg').forEach((x) => x.setAttribute('aria-pressed', 'false'));
       b.setAttribute('aria-pressed', 'true');
-      if (info) info.innerHTML = textoSegmento(edit, edit.estructura[+b.dataset.i]);
+      const s = edit.estructura[+b.dataset.i];
+      if (info) info.innerHTML = textoSegmento(edit, s);
+      if (alElegir) alElegir(s);
     });
   });
 }

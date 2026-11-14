@@ -8,6 +8,7 @@ import { activarVibracion, activarVoz, callar, guardarVideo, hablar, orientacion
 import { ajustes, guardarImagen, leerImagen, marcarToma, progresoEdit } from '../storage.js';
 import { esc, flechaMovimiento, formatoDe, ICONOS_UI, pitido, seg, timelineHTML, toast } from '../ui.js';
 import { describirMovimiento } from './detalle.js';
+import { abrirEjemplo, fuenteEjemplo, montarEjemplo } from '../ejemplo.js';
 
 const PITCH_RANGO = 60;
 
@@ -37,6 +38,7 @@ export function camara(root, { params, ir, reemplazar }) {
     <div class="cam-top">
       <button class="btn-icon" data-salir aria-label="Salir">${ICONOS_UI.atras}</button>
       <div class="cam-title"><b></b><small></small></div>
+      <button class="btn-icon" data-ejemplo aria-label="Ver ejemplo" aria-pressed="false" hidden>${ICONOS_UI.ejemplo}</button>
       <button class="btn-icon" data-lente aria-label="Cambiar lente" hidden>${ICONOS_UI.lente}</button>
       <button class="btn-icon" data-linterna aria-label="Linterna" aria-pressed="false" hidden>${ICONOS_UI.linterna}</button>
       <button class="btn-icon" data-fantasma aria-label="Transparencia" aria-pressed="false" hidden>${ICONOS_UI.fantasma}</button>
@@ -46,6 +48,7 @@ export function camara(root, { params, ir, reemplazar }) {
     <div class="cam-side">
       <div class="cam-hints"></div>
       <div class="cam-move"><div class="arrow"></div><div class="meter"><div class="zone"></div><div class="needle"></div></div></div>
+      <button class="cam-pip" data-pip aria-label="Ampliar ejemplo" hidden><span>Ejemplo</span></button>
     </div>
     <div class="cam-cue"><div class="paso"></div><br><div class="alerta" hidden></div></div>
     <div class="cam-time"></div>
@@ -71,7 +74,7 @@ export function camara(root, { params, ir, reemplazar }) {
     moveArrow: q('.cam-move .arrow'), move: q('.cam-move'), meterZone: q('.meter .zone'), needle: q('.meter .needle'),
     paso: q('.cam-cue .paso'), alerta: q('.cam-cue .alerta'), tiempo: q('.cam-time'),
     rec: q('[data-rec]'), ring: q('.ring'), ant: q('[data-ant]'), sig: q('[data-sig]'),
-    lente: q('[data-lente]'), linterna: q('[data-linterna]'), fantasma: q('[data-fantasma]'), cuadricula: q('[data-cuadricula]'),
+    lente: q('[data-lente]'), ejemplo: q('[data-ejemplo]'), pip: q('[data-pip]'), linterna: q('[data-linterna]'), fantasma: q('[data-fantasma]'), cuadricula: q('[data-cuadricula]'),
     count: q('.cam-count'), layer: q('.cam-layer'),
   };
 
@@ -98,6 +101,9 @@ export function camara(root, { params, ir, reemplazar }) {
   let gridOn = a.cuadricula;
   let vivo = true;
   let resultado = null;
+  let pararPip = null;
+  let hayEjemplo = false;
+  let pipOn = true;           // el usuario puede ocultarlo
 
   // ------------------------------------------------------------ cámara
   async function arrancar(deviceId = null) {
@@ -213,8 +219,31 @@ export function camara(root, { params, ir, reemplazar }) {
     el.fantasma.hidden = !ghostSrc;
     pintarFantasma();
     pintarHints();
+    await prepararEjemplo(t);
 
     if (fpsActual != null && fpsActual !== fpsDeseado(t, a.fps) && estado !== 'error') await arrancar(camara.deviceId);
+  }
+
+  async function prepararEjemplo(t) {
+    if (pararPip) pararPip();
+    pararPip = null;
+    el.pip.querySelector('video')?.remove();
+    hayEjemplo = !!(await fuenteEjemplo(edit, t));
+    if (!vivo || t !== toma()) return;
+    el.ejemplo.hidden = !hayEjemplo;
+    if (hayEjemplo) pararPip = await montarEjemplo(el.pip, edit, t, { clase: 'pip-video' });
+    pintarPip();
+  }
+
+  function pintarPip() {
+    const ver = hayEjemplo && pipOn && estado !== 'grabando' && estado !== 'revisando';
+    el.pip.hidden = !ver;
+    el.ejemplo.setAttribute('aria-pressed', String(hayEjemplo && pipOn));
+    const v = el.pip.querySelector('video');
+    if (v) {
+      if (ver) v.play().catch(() => {});
+      else v.pause();
+    }
   }
 
   function rangoMedidor(t) {
@@ -439,6 +468,7 @@ export function camara(root, { params, ir, reemplazar }) {
     orientacion('bloquear');
     vibrar('fuerte');
     pintarHints();
+    pintarPip();
   }
 
   async function detener(auto) {
@@ -465,11 +495,13 @@ export function camara(root, { params, ir, reemplazar }) {
       return;
     }
     resultado = { ...res, primero, ultimo, informe: resumen.informe(res.segundos) };
+    pintarPip();
     mostrarRevision();
   }
 
   function volverAPreview() {
     estado = 'preview';
+    pintarPip();
     el.layer.hidden = true;
     el.layer.innerHTML = '';
     el.ant.disabled = idx === 0;
@@ -559,6 +591,7 @@ export function camara(root, { params, ir, reemplazar }) {
     el.layer.innerHTML = `<div class="cam-scrim" data-cerrar></div><div class="sheet" role="dialog" aria-label="Ficha de la toma">
       <div class="grip"></div>
       <h2>Toma ${idx + 1} · ${esc(t.nombre)}</h2>
+      <div class="ficha-ejemplo"></div>
       <p>${esc(t.objetivo)}</p>
       <div class="meta">
         <span class="tag">${esc(ALTURAS[t.altura] || t.altura)}</span>
@@ -577,12 +610,20 @@ export function camara(root, { params, ir, reemplazar }) {
       <button class="btn block" data-cerrar>Cerrar</button>
     </div>`;
     el.layer.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', cerrarCapa));
+    if (hayEjemplo) {
+      if (el.pip.querySelector('video')) el.pip.querySelector('video').pause();
+      montarEjemplo(el.layer.querySelector('.ficha-ejemplo'), edit, t, { clase: 'ficha-player' }).then((parar) => { pararFicha = parar; });
+    }
   }
+  let pararFicha = null;
 
   function cerrarCapa() {
     if (estado === 'revisando') return;
+    if (pararFicha) pararFicha();
+    pararFicha = null;
     el.layer.hidden = true;
     el.layer.innerHTML = '';
+    pintarPip();
   }
 
   // ------------------------------------------------------------ salida
@@ -603,6 +644,15 @@ export function camara(root, { params, ir, reemplazar }) {
   });
   q('[data-ficha]').addEventListener('click', () => {
     if (estado === 'preview') mostrarFicha();
+  });
+  el.ejemplo.addEventListener('click', () => {
+    pipOn = !pipOn;
+    pintarPip();
+  });
+  el.pip.addEventListener('click', () => {
+    if (estado !== 'preview') return;
+    el.pip.querySelector('video')?.pause();
+    abrirEjemplo(el.cam, edit, toma(), { numero: idx + 1, alCerrar: pintarPip });
   });
   el.fantasma.addEventListener('click', () => {
     ghostOn = !ghostOn;
@@ -656,6 +706,11 @@ export function camara(root, { params, ir, reemplazar }) {
 
   return {
     alVolver() {
+      const modal = el.cam.querySelector('.ej-modal [data-cerrar]');
+      if (modal) {
+        modal.click();
+        return true;
+      }
       if (estado === 'grabando') {
         detener(false);
         return true;
@@ -683,6 +738,8 @@ export function camara(root, { params, ir, reemplazar }) {
       window.removeEventListener('devicemotion', alMoverse);
       document.removeEventListener('visibilitychange', alOcultar);
       if (resultado?.url) URL.revokeObjectURL(resultado.url);
+      if (pararPip) pararPip();
+      if (pararFicha) pararFicha();
       camara.detener();
       callar();
       orientacion('libre');
