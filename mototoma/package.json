@@ -1,6 +1,6 @@
 {
   "name": "mototoma",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MotoToma: cámara que te guía en tiempo real para grabar edits de motos.",
   "private": true,
   "type": "module",

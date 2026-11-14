@@ -13,7 +13,7 @@ Funciona sin internet y sin coste: no usa ninguna API de pago.
 
 ## Instalar el APK
 
-1. Copia `apk/MotoToma-1.0.apk` al móvil (o descárgalo desde GitHub en el móvil).
+1. Copia `apk/MotoToma-1.1.apk` al móvil (o descárgalo desde GitHub en el móvil).
 2. Ábrelo. Android pedirá permitir "instalar apps de origen desconocido" para tu navegador o gestor de archivos.
 3. La primera vez que abras la cámara, acepta los permisos de cámara y micrófono.
 
@@ -48,6 +48,7 @@ Los cinco primeros salen del análisis fotograma a fotograma de los edits que co
 - **Revisión automática** de cada toma: duración, dirección, velocidad, temblor, inclinación y horizonte.
 - **Guardado en la galería** en `Movies/MotoToma`, con nombres ordenados: `MotoToma_<edit>_T03_<toma>_<fecha>.mp4`.
 - **Guía de montaje**: línea de tiempo con los golpes del ritmo y el drop, paso a paso para CapCut, ajustes de color y efectos.
+- **Calidad hasta 4K y 60 fps**: en Ajustes eliges 4K, 2K, 1080p o 720p, y 30, 60 fps o automático. El botón "Comprobar mi cámara" te dice qué combinaciones da tu móvil a la app. Durante la grabación, la cámara muestra la calidad real y avisa si es menor que la pedida.
 
 ## Desarrollo
 
@@ -91,5 +92,6 @@ Cada edit es un objeto en `src/catalog.js`. Hay que rellenar las tomas (altura, 
 - La guía no reconoce la moto en la imagen: te orienta con el recuadro, los sensores y el movimiento de la imagen.
 - La altura del móvil no se puede medir; la app te la indica por texto.
 - Si tu móvil no permite grabar MP4 desde la app, guarda en WebM. Los Android recientes graban en MP4 (H.264).
+- La app graba con la cámara web de Android (la misma que usa Chrome). Muchos móviles le dan menos calidad que a su app de cámara: a veces 4K solo a 30 fps, o 60 fps solo en 1080p. La app pide lo que elijas y te avisa de lo que consigue.
 - La cámara lenta depende de que tu móvil dé 60 fps a la app; si no, verás un aviso.
 - La voz durante la grabación queda en el audio del clip. Puedes desactivarla en Ajustes si quieres el sonido real limpio.

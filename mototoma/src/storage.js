@@ -25,7 +25,8 @@ export const AJUSTES_POR_DEFECTO = {
   vibracion: true,
   pararSola: true,
   cuadricula: true,
-  calidad: '1080',      // '1080' | '720'
+  calidad: '1080',      // '2160' (4K) | '1440' (2K) | '1080' | '720'
+  fps: 'auto',          // 'auto' (60 en tomas de cámara lenta) | '60' | '30'
   fantasma: true,
   cuentaAtras: 3,
   formatos: {},         // editId → 'vertical' | 'horizontal' (si lo cambias)

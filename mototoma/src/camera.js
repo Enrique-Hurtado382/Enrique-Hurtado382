@@ -33,6 +33,35 @@ export function extension(mime) {
   return mime && mime.includes('mp4') ? 'mp4' : 'webm';
 }
 
+/** Calidades que se pueden pedir. Cada móvil decide la máxima que da a la app. */
+export const CALIDADES = {
+  '2160': { nombre: '4K', w: 3840, h: 2160 },
+  '1440': { nombre: '2K', w: 2560, h: 1440 },
+  '1080': { nombre: '1080p', w: 1920, h: 1080 },
+  '720': { nombre: '720p', w: 1280, h: 720 },
+};
+
+export function nombreResolucion(w, h) {
+  const m = Math.min(w || 0, h || 0);
+  if (m >= 2100) return '4K';
+  if (m >= 1400) return '2K';
+  if (m >= 1000) return '1080p';
+  return m ? `${m}p` : '—';
+}
+
+/** Bits por segundo según resolución y fps (4K30 ≈ 50 Mb/s, 1080p30 ≈ 12 Mb/s). */
+export function bitrate(w, h, fps) {
+  const b = Math.round((w || 1920) * (h || 1080) * (fps || 30) * 0.2);
+  return Math.max(6_000_000, Math.min(60_000_000, b));
+}
+
+/** fps que se piden para una toma: el ajuste manda; en automático, lo que pida la toma. */
+export function fpsDeseado(toma, ajuste = 'auto') {
+  if (String(ajuste) === '60') return 60;
+  if (String(ajuste) === '30') return 30;
+  return toma?.fps || 30;
+}
+
 function es169(w, h) {
   const r = Math.max(w, h) / Math.min(w, h);
   return Math.abs(r - 16 / 9) < 0.08;
@@ -50,7 +79,8 @@ export class Camara {
 
   async iniciar({ calidad = '1080', fps = 30, deviceId = null } = {}) {
     this.detener();
-    const [W, H] = calidad === '720' ? [1280, 720] : [1920, 1080];
+    const c = CALIDADES[calidad] || CALIDADES['1080'];
+    const [W, H] = [c.w, c.h];
     const video = (w, h) => ({
       ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }),
       width: { ideal: w },
@@ -158,14 +188,16 @@ export class Camara {
 }
 
 export class Grabadora {
-  constructor(stream, { calidad = '1080' } = {}) {
+  constructor(stream) {
     this.stream = stream;
     const conAudio = stream.getAudioTracks().length > 0;
     this.mime = elegirMime(conAudio);
-    this.bits = calidad === '720' ? 8_000_000 : 16_000_000;
+    const s = stream.getVideoTracks()[0]?.getSettings?.() || {};
+    this.bits = bitrate(s.width, s.height, s.frameRate);
     this.trozos = [];
     this.rec = null;
     this.inicio = 0;
+    this.error = null;
   }
 
   iniciar() {
@@ -176,6 +208,9 @@ export class Grabadora {
     this.trozos = [];
     this.rec.ondataavailable = (e) => {
       if (e.data && e.data.size) this.trozos.push(e.data);
+    };
+    this.rec.onerror = (e) => {
+      this.error = e?.error || e;
     };
     this.rec.start(1000);
     this.inicio = performance.now();
@@ -195,9 +230,38 @@ export class Grabadora {
       this.rec.onstop = () => {
         const tipo = this.mime.split(';')[0] || 'video/webm';
         const blob = new Blob(this.trozos, { type: tipo });
-        resolve({ blob, mime: tipo, ext: extension(tipo), segundos });
+        resolve({ blob, mime: tipo, ext: extension(tipo), segundos, error: this.error });
       };
       this.rec.stop();
     });
+  }
+}
+
+/**
+ * Comprueba qué calidades da la cámara trasera a la app.
+ * Devuelve { maximo: {ancho, alto, fps}, pruebas: [{calidad, fpsPedidos, ancho, alto, fps}] }.
+ */
+export async function comprobarCamara() {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+  const track = stream.getVideoTracks()[0];
+  try {
+    const cap = track.getCapabilities?.() || {};
+    const maximo = { ancho: cap.width?.max || null, alto: cap.height?.max || null, fps: cap.frameRate?.max ? Math.round(cap.frameRate.max) : null };
+    const pruebas = [];
+    for (const calidad of ['2160', '1440', '1080']) {
+      for (const fps of [60, 30]) {
+        const c = CALIDADES[calidad];
+        try {
+          await track.applyConstraints({ width: { ideal: c.w }, height: { ideal: c.h }, frameRate: { ideal: fps } });
+          const s = track.getSettings();
+          pruebas.push({ calidad, fpsPedidos: fps, ancho: s.width, alto: s.height, fps: s.frameRate ? Math.round(s.frameRate) : null });
+        } catch {
+          pruebas.push({ calidad, fpsPedidos: fps, ancho: null, alto: null, fps: null });
+        }
+      }
+    }
+    return { maximo, pruebas };
+  } finally {
+    for (const t of stream.getTracks()) t.stop();
   }
 }

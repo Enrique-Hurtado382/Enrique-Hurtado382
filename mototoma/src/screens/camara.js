@@ -2,7 +2,7 @@
 import { ALTURAS, getEdit, nombreArchivo, usoEnEdit } from '../catalog.js';
 import { icono } from '../art.js';
 import { Analizador, capturarFotograma } from '../analyzer.js';
-import { Camara, elegirMime, Grabadora } from '../camera.js';
+import { CALIDADES, Camara, elegirMime, fpsDeseado, Grabadora, nombreResolucion } from '../camera.js';
 import { evaluar, giroObjetivo, Locutor, Movimiento, RANGOS, Resumen } from '../guide.js';
 import { activarVibracion, activarVoz, callar, guardarVideo, hablar, orientacion, pantallaEncendida, vibrar } from '../native.js';
 import { ajustes, guardarImagen, leerImagen, marcarToma, progresoEdit } from '../storage.js';
@@ -104,12 +104,12 @@ export function camara(root, { params, ir, reemplazar }) {
     estado = 'iniciando';
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('sin cámara'), { name: 'NoMediaDevices' });
-      info = await camara.iniciar({ calidad: a.calidad, fps: toma().fps, deviceId });
+      info = await camara.iniciar({ calidad: a.calidad, fps: fpsDeseado(toma(), a.fps), deviceId });
       if (!vivo) {
         camara.detener();
         return;
       }
-      fpsActual = toma().fps;
+      fpsActual = fpsDeseado(toma(), a.fps);
       estado = 'preview';
       el.lente.hidden = camara.lentes.length < 2;
       el.linterna.hidden = !info.linterna;
@@ -214,7 +214,7 @@ export function camara(root, { params, ir, reemplazar }) {
     pintarFantasma();
     pintarHints();
 
-    if (fpsActual != null && fpsActual !== t.fps && estado !== 'error') await arrancar(camara.deviceId);
+    if (fpsActual != null && fpsActual !== fpsDeseado(t, a.fps) && estado !== 'error') await arrancar(camara.deviceId);
   }
 
   function rangoMedidor(t) {
@@ -238,9 +238,15 @@ export function camara(root, { params, ir, reemplazar }) {
     const h = [];
     if (estado === 'grabando') h.push('<span class="hint rec">● GRABANDO</span>');
     if (info) {
-      const res = `${Math.min(info.ancho, info.alto) >= 1000 ? '1080p' : `${Math.min(info.ancho, info.alto)}p`}`;
+      const res = nombreResolucion(info.ancho, info.alto);
       h.push(`<span class="hint">${res}${info.fps ? ` · ${info.fps} fps` : ''}</span>`);
-      if (t.fps === 60 && info.fps && info.fps < 50) h.push(`<span class="hint warn">Tu cámara da ${info.fps} fps: la cámara lenta será menos suave</span>`);
+      const pedida = CALIDADES[a.calidad] || CALIDADES['1080'];
+      if (Math.min(info.ancho, info.alto) < Math.min(pedida.w, pedida.h) * 0.9) {
+        h.push(`<span class="hint warn">Pediste ${pedida.nombre}: tu móvil da ${res} a la app</span>`);
+      }
+      if (fpsDeseado(t, a.fps) === 60 && info.fps && info.fps < 50) {
+        h.push(`<span class="hint warn">Tu cámara da ${info.fps} fps${t.fps === 60 ? ': la cámara lenta será menos suave' : ' a esta calidad'}</span>`);
+      }
       const vertical = info.alto > info.ancho;
       if (formato === 'vertical' && !vertical) h.push('<span class="hint warn">La imagen sale horizontal: gira el móvil</span>');
       if (formato === 'horizontal' && vertical) h.push('<span class="hint warn">Gira el móvil a horizontal</span>');
@@ -412,10 +418,10 @@ export function camara(root, { params, ir, reemplazar }) {
     if (!camara.stream) return;
     const t = toma();
     try {
-      grabadora = new Grabadora(camara.stream, { calidad: a.calidad });
+      grabadora = new Grabadora(camara.stream);
       grabadora.iniciar();
     } catch {
-      toast('No se pudo empezar a grabar en este dispositivo');
+      toast('No se pudo grabar a esta calidad. Prueba una calidad menor en Ajustes.', 4500);
       estado = 'preview';
       return;
     }
@@ -454,7 +460,7 @@ export function camara(root, { params, ir, reemplazar }) {
     orientacion(formato);
     if (!vivo) return;
     if (!res || !res.blob.size) {
-      toast('La grabación salió vacía. Inténtalo otra vez.');
+      toast(res?.error ? 'Tu móvil no pudo grabar a esta calidad. Baja la calidad o los fps en Ajustes.' : 'La grabación salió vacía. Inténtalo otra vez.', 4500);
       volverAPreview();
       return;
     }
@@ -560,7 +566,7 @@ export function camara(root, { params, ir, reemplazar }) {
         <span class="tag">${esc(describirMovimiento(t.mov))}</span>
         <span class="tag">Graba ${t.graba} s</span>
         <span class="tag">Se usan ${seg(usoEnEdit(edit, t.id) || t.usa)}</span>
-        <span class="tag">${t.fps} fps</span>
+        <span class="tag">${fpsDeseado(t, a.fps)} fps</span>
       </div>
       <h3 style="margin:16px 0 6px">Paso a paso</h3>
       <ol class="steps">${t.pasos.map((p) => `<li><b>${seg(p.t)}</b> · ${esc(p.txt)}</li>`).join('')}</ol>
@@ -611,7 +617,7 @@ export function camara(root, { params, ir, reemplazar }) {
   el.lente.addEventListener('click', async () => {
     if (estado !== 'preview') return;
     try {
-      info = await camara.siguienteLente({ calidad: a.calidad, fps: toma().fps });
+      info = await camara.siguienteLente({ calidad: a.calidad, fps: fpsDeseado(toma(), a.fps) });
       if (info) toast('Lente cambiada');
       el.linterna.hidden = !info?.linterna;
       ajustarMarco();
