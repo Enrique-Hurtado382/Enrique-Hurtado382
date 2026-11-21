@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0d1014" />
+    <title>Chasis</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="underwater"></div>
+
+    <section id="loading" class="screen">
+      <div class="brand">
+        <h1>CHASIS</h1>
+        <p class="tag">simulador de conducción · físicas y daños</p>
+      </div>
+      <div class="progress"><div id="load-bar"></div></div>
+      <p id="load-text">Cargando…</p>
+      <button id="btn-start" class="big" hidden>Empezar</button>
+      <p class="hint">Teclado: W A S D · Espacio freno de mano · C cámara · Esc menú</p>
+    </section>
+
+    <div id="hud" hidden>
+      <div id="dash">
+        <div class="gauge">
+          <div id="rpm-bar"><div id="rpm-fill"></div><div id="rpm-red"></div></div>
+          <div class="row">
+            <div class="speed"><b id="speed">0</b><span>km/h</span></div>
+            <div class="gear" id="gear">N</div>
+          </div>
+          <div class="icons">
+            <span id="ic-left" class="ic arrow">◀</span>
+            <span id="ic-head" class="ic" title="Faros">◉</span>
+            <span id="ic-fog" class="ic" title="Auxiliares">≋</span>
+            <span id="ic-abs" class="ic warn">ABS</span>
+            <span id="ic-tcs" class="ic warn">TCS</span>
+            <span id="ic-esc" class="ic warn">ESC</span>
+            <span id="ic-eng" class="ic err" title="Motor">⚠</span>
+            <span id="ic-right" class="ic arrow">▶</span>
+          </div>
+        </div>
+        <svg id="damage" viewBox="0 0 60 110" aria-label="Daños">
+          <rect id="dm-front" x="12" y="4" width="36" height="22" rx="8" />
+          <rect id="dm-left" x="6" y="28" width="9" height="50" rx="3" />
+          <rect id="dm-right" x="45" y="28" width="9" height="50" rx="3" />
+          <rect id="dm-roof" x="17" y="32" width="26" height="40" rx="4" />
+          <rect id="dm-rear" x="12" y="80" width="36" height="24" rx="8" />
+          <circle id="dm-w0" cx="8" cy="20" r="4" /><circle id="dm-w1" cx="52" cy="20" r="4" />
+          <circle id="dm-w2" cx="8" cy="88" r="4" /><circle id="dm-w3" cx="52" cy="88" r="4" />
+        </svg>
+      </div>
+      <div id="top-left">
+        <div id="car-name"></div>
+        <div id="badges">
+          <span id="b-slow" class="badge" hidden>CÁMARA LENTA</span>
+          <span id="b-pause" class="badge" hidden>FÍSICA EN PAUSA</span>
+          <span id="b-cam" class="badge cam"></span>
+        </div>
+      </div>
+      <div id="top-right">
+        <button class="hbtn" data-action="camera" title="Cámara (C)">🎥</button>
+        <button class="hbtn" data-action="slowmo" title="Cámara lenta (T)">🐢</button>
+        <button class="hbtn" data-action="lights" title="Luces (L)">💡</button>
+        <button class="hbtn" data-action="reset" title="Recolocar (R)">↻</button>
+        <button class="hbtn" data-action="menu" title="Menú (Esc)">☰</button>
+      </div>
+      <div id="telemetry" hidden></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="touch" hidden>
+        <div class="tl">
+          <button class="tbtn steer" data-touch="left">◀</button>
+          <button class="tbtn steer" data-touch="right">▶</button>
+        </div>
+        <div class="tr">
+          <button class="tbtn small" data-touch="hand">FRENO<br />MANO</button>
+          <button class="tbtn pedal brake" data-touch="brake">FRENO</button>
+          <button class="tbtn pedal gas" data-touch="gas">GAS</button>
+        </div>
+      </div>
+    </div>
+
+    <aside id="menu" hidden>
+      <header>
+        <h2>CHASIS</h2>
+        <button class="close" id="menu-close" aria-label="Cerrar">✕</button>
+      </header>
+      <nav id="tabs">
+        <button data-tab="car" class="on">Vehículo</button>
+        <button data-tab="cam">Cámara</button>
+        <button data-tab="time">Tiempo</button>
+        <button data-tab="lights">Luces</button>
+        <button data-tab="aids">Conducción</button>
+        <button data-tab="map">Mapa</button>
+        <button data-tab="settings">Ajustes</button>
+        <button data-tab="help">Controles</button>
+      </nav>
+      <div class="panes">
+        <section data-pane="car" class="on">
+          <div id="car-list" class="cards"></div>
+          <h3>Color</h3>
+          <div id="colors" class="swatches"></div>
+          <div class="row-btns">
+            <button id="btn-repair">🔧 Reparar</button>
+            <button id="btn-reset">↻ Recolocar</button>
+          </div>
+          <h3>Otros vehículos</h3>
+          <div class="row-btns">
+            <select id="parked-type"></select>
+            <button id="btn-parked">＋ Estacionar delante</button>
+          </div>
+          <div class="row-btns"><button id="btn-clear">Quitar vehículos extra y piezas</button></div>
+        </section>
+        <section data-pane="cam">
+          <div id="cam-list" class="list"></div>
+          <label class="slider">Campo de visión <input type="range" id="fov" min="45" max="95" value="62" /><output id="fov-v">62°</output></label>
+          <p class="note">En órbita y libre: arrastra con el ratón o el dedo. Rueda del ratón: distancia. Cámara libre: W A S D, E/Q subir/bajar, Mayús rápido.</p>
+        </section>
+        <section data-pane="time">
+          <label class="slider big">Cámara lenta <input type="range" id="slowmo" min="0.02" max="1" step="0.01" value="1" /><output id="slowmo-v">1.00×</output></label>
+          <div class="row-btns">
+            <button data-slow="1">Normal</button><button data-slow="0.5">½</button><button data-slow="0.25">¼</button><button data-slow="0.1">1/10</button><button data-slow="0.04">1/25</button>
+          </div>
+          <label class="check"><input type="checkbox" id="pause" /> Pausar la física (P)</label>
+          <h3>Hora del día</h3>
+          <div class="row-btns" id="times"></div>
+        </section>
+        <section data-pane="lights">
+          <h3>Faros</h3>
+          <div class="row-btns" id="head-btns">
+            <button data-head="0">Apagados</button><button data-head="1">Cortas</button><button data-head="2">Largas</button>
+          </div>
+          <label class="check"><input type="checkbox" id="fog" /> Luces auxiliares / antiniebla (K)</label>
+          <h3>Intermitentes</h3>
+          <div class="row-btns">
+            <button id="ind-l">◀ Izquierdo (Z)</button><button id="ind-h">⚠ Emergencia (V)</button><button id="ind-r">Derecho (X) ▶</button>
+          </div>
+          <p class="note">Claxon: H. Encender/apagar motor: I.</p>
+        </section>
+        <section data-pane="aids">
+          <h3>Transmisión</h3>
+          <div class="row-btns"><button data-trans="auto">Automática</button><button data-trans="manual">Manual (E/Q)</button></div>
+          <label class="check"><input type="checkbox" id="abs" /> ABS (antibloqueo de frenos)</label>
+          <label class="check"><input type="checkbox" id="tcs" /> Control de tracción</label>
+          <label class="check"><input type="checkbox" id="esc" /> Control de estabilidad</label>
+          <label class="check"><input type="checkbox" id="assist" checked /> Dirección limitada con la velocidad (teclado)</label>
+          <p class="note" id="aids-note"></p>
+        </section>
+        <section data-pane="map">
+          <div id="teleports" class="list"></div>
+        </section>
+        <section data-pane="settings">
+          <h3>Calidad gráfica</h3>
+          <div class="row-btns" id="quality"><button data-q="baja">Baja</button><button data-q="media">Media</button><button data-q="alta">Alta</button></div>
+          <label class="slider">Volumen <input type="range" id="volume" min="0" max="1" step="0.05" value="0.8" /><output id="volume-v">80%</output></label>
+          <label class="check"><input type="checkbox" id="show-tele" /> Telemetría (suspensión y neumáticos) (J)</label>
+          <label class="check"><input type="checkbox" id="show-touch" /> Controles táctiles en pantalla</label>
+        </section>
+        <section data-pane="help">
+          <table class="keys">
+            <tr><td>W / ↑</td><td>Acelerar</td></tr>
+            <tr><td>S / ↓</td><td>Frenar · marcha atrás (parado)</td></tr>
+            <tr><td>A D / ← →</td><td>Dirección</td></tr>
+            <tr><td>Espacio</td><td>Freno de mano</td></tr>
+            <tr><td>E / Q</td><td>Subir / bajar marcha (manual)</td></tr>
+            <tr><td>N</td><td>Punto muerto (revolucionar parado)</td></tr>
+            <tr><td>C · 1-8</td><td>Cambiar cámara</td></tr>
+            <tr><td>F</td><td>Cámara libre</td></tr>
+            <tr><td>T</td><td>Cámara lenta (activar/desactivar)</td></tr>
+            <tr><td>P</td><td>Pausar la física</td></tr>
+            <tr><td>L</td><td>Faros (apagados/cortas/largas)</td></tr>
+            <tr><td>K</td><td>Luces auxiliares</td></tr>
+            <tr><td>Z / X / V</td><td>Intermitente izq. / der. / emergencia</td></tr>
+            <tr><td>H</td><td>Claxon</td></tr>
+            <tr><td>I</td><td>Motor (encender/apagar)</td></tr>
+            <tr><td>R</td><td>Recolocar el coche</td></tr>
+            <tr><td>Retroceso</td><td>Reparar</td></tr>
+            <tr><td>J · G</td><td>Telemetría · ocultar HUD</td></tr>
+            <tr><td>Esc / M</td><td>Menú</td></tr>
+          </table>
+          <p class="note">Mando: gatillos acelerar/frenar, stick izq. dirección, A freno de mano, LB/RB marchas, Y cámara, B recolocar, cruceta luces/intermitentes.</p>
+        </section>
+      </div>
+    </aside>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "chasis",
+  "version": "0.1.0",
+  "description": "Chasis: simulador de conducción con físicas y daños realistas.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --serve",
+    "test": "node --test test/*.test.js",
+    "textures": "node scripts/fetch-textures.mjs"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
