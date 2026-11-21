@@ -521,7 +521,7 @@ export class Vehicle {
       w.Fx0 = Fx0;
       w.kx = kx;
       // rodadura + "excavado" + arrastre del agua
-      let rrCoef = surf.rr * (w.flat ? 3 : 1) + (w.sink / Math.max(w.radius, 0.2)) * 0.8 * loose + Math.min(w.inWater, w.radius) * 0.35;
+      let rrCoef = surf.rr * (w.flat ? 3 : 1) + (w.sink / Math.max(w.radius, 0.2)) * 0.8 * loose + (Math.min(w.inWater, w.radius) / w.radius) * 0.05 * (1 + Math.abs(vx) / 6);
       const Trr = rrCoef * Fz * rEff * Math.tanh(w.omega * 2);
       w.a = rEff * Fx0 + Trr;
       w.m = w.inertia + dt * rEff * kx;

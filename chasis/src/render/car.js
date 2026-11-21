@@ -15,19 +15,19 @@ const tmpV = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
 
 const PART_INFO = {
-  hood: { mass: 16, hinge: 'rearX', max: 1.25, detach: 0.42, loose: 0.14 },
-  trunk: { mass: 14, hinge: 'frontX', max: 1.2, detach: 0.42, loose: 0.14 },
-  doorL: { mass: 26, hinge: 'frontY', max: 1.15, detach: 0.3, loose: 0.12 },
-  doorR: { mass: 26, hinge: 'frontY', max: 1.15, detach: 0.3, loose: 0.12 },
-  door2L: { mass: 24, hinge: 'frontY', max: 1.1, detach: 0.3, loose: 0.12 },
-  door2R: { mass: 24, hinge: 'frontY', max: 1.1, detach: 0.3, loose: 0.12 },
-  bumperF: { mass: 9, hinge: 'sag', max: 0.35, detach: 0.4, loose: 0.2 },
-  bumperR: { mass: 8, hinge: 'sag', max: 0.35, detach: 0.4, loose: 0.2 },
-  mirrorL: { mass: 1.2, detach: 0.03 },
-  mirrorR: { mass: 1.2, detach: 0.03 },
-  wing: { mass: 6, detach: 0.12 },
-  fenderFL: { mass: 6, detach: 0.55 },
-  fenderFR: { mass: 6, detach: 0.55 },
+  hood: { mass: 16, hinge: 'rearX', max: 1.25, detach: 0.8, loose: 0.16 },
+  trunk: { mass: 14, hinge: 'frontX', max: 1.2, detach: 0.75, loose: 0.16 },
+  doorL: { mass: 26, hinge: 'frontY', max: 1.15, detach: 0.38, loose: 0.12 },
+  doorR: { mass: 26, hinge: 'frontY', max: 1.15, detach: 0.38, loose: 0.12 },
+  door2L: { mass: 24, hinge: 'frontY', max: 1.1, detach: 0.38, loose: 0.12 },
+  door2R: { mass: 24, hinge: 'frontY', max: 1.1, detach: 0.38, loose: 0.12 },
+  bumperF: { mass: 9, hinge: 'sag', max: 0.35, detach: 0.55, loose: 0.22 },
+  bumperR: { mass: 8, hinge: 'sag', max: 0.35, detach: 0.55, loose: 0.22 },
+  mirrorL: { mass: 1.2, detach: 0.04 },
+  mirrorR: { mass: 1.2, detach: 0.04 },
+  wing: { mass: 6, detach: 0.14 },
+  fenderFL: { mass: 6, detach: 0.75 },
+  fenderFR: { mass: 6, detach: 0.75 },
 };
 
 export class CarVisual {

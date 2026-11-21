@@ -194,7 +194,8 @@ export class World {
     const meff = b.effMass(cpx, cpy, cpz, nx, ny, nz);
     // fuerza de contacto (muelle + amortiguador); si supera la resistencia
     // de la estructura, ésta cede: la fuerza queda limitada y el nodo se hunde
-    let F = Math.max(0, k * pen - 2 * 0.3 * Math.sqrt(k * meff) * vn);
+    const zeta = c.deformable ? 0.6 : 0.3;
+    let F = Math.max(0, k * pen - 2 * zeta * Math.sqrt(k * meff) * vn);
     if (c.canCrush(i)) {
       const Fy = c.strength(i);
       if (F > Fy) {
@@ -319,7 +320,8 @@ export class World {
     const fyB = !bigWheel && i >= 0 && cB.canCrush(i) ? cB.strength(i) : Infinity;
     const fyS = j >= 0 && cS.canCrush(j) ? cS.strength(j) : Infinity;
     const Fy = Math.min(fyB, fyS);
-    let F = Math.max(0, k * pen - 2 * 0.3 * Math.sqrt(k * meff) * vn);
+    const zeta = cB.deformable || cS.deformable ? 0.6 : 0.3;
+    let F = Math.max(0, k * pen - 2 * zeta * Math.sqrt(k * meff) * vn);
     if (F > Fy) {
       const excess = pen - Fy / k;
       if (excess > 0) {
@@ -373,10 +375,11 @@ export class World {
     const T = this.terrain;
     const b = e.body;
     const fl = e.floats;
-    let sub = 0;
+    let sub = 0, subVol = 0, cx = 0, cy = 0, cz = 0, total = 0;
     let anyWater = false;
     for (let i = 0; i < fl.length; i++) {
       const f = fl[i];
+      total += f.vol;
       const p = b.toWorld(f.x, f.y, f.z, tP);
       const w = T.waterAt(p[0], p[2]);
       if (!w) {
@@ -392,13 +395,18 @@ export class World {
       f.depth = depth;
       if (frac <= 0) continue;
       sub += frac * f.vol;
+      cx += p[0] * frac * f.vol; cy += p[1] * frac * f.vol; cz += p[2] * frac * f.vol;
       // empuje de Arquímedes (los huecos se inundan con el tiempo)
       const Fb = RHO_W * GRAV * f.vol * frac * (1 - f.flood);
       const v = b.pointVel(p[0], p[1], p[2], tV);
-      const vm = Math.hypot(v[0], v[1], v[2]);
-      const cq = 0.5 * RHO_W * f.cd * f.area * frac;
-      const cl = 60 * f.area * frac * 10;
-      b.addForceAt(-v[0] * (cq * vm + cl), Fb - v[1] * (cq * vm + cl * 2), -v[2] * (cq * vm + cl), p[0], p[1], p[2]);
+      if (fl.drag) b.addForceAt(0, Fb, 0, p[0], p[1], p[2]);
+      else {
+        // objetos pequeños: arrastre por punto
+        const vm = Math.hypot(v[0], v[1], v[2]);
+        const cq = 0.5 * RHO_W * f.cd * f.area * frac;
+        const cl = 40 * f.area * frac;
+        b.addForceAt(-v[0] * (cq * vm + cl), Fb - v[1] * (cq * vm + cl * 2), -v[2] * (cq * vm + cl), p[0], p[1], p[2]);
+      }
       if (f.floodRate) f.flood = Math.min(f.maxFlood ?? 1, f.flood + dt * f.floodRate * frac * (e.floodBoost || 1));
       // acople con las olas
       w.sim.displace(p[0], p[2], f.rad || 0.4, f.vol * frac * 0.35);
@@ -407,12 +415,33 @@ export class World {
         e.splashPos = [p[0], level, p[2]];
         w.sim.splash(p[0], p[2], v[1] * 0.4);
       }
+      const vm = Math.hypot(v[0], v[2]);
       if (vm > 3 && frac > 0.1 && frac < 0.95) {
         e.spray = Math.max(e.spray || 0, vm * frac);
         e.sprayPos = [p[0], level, p[2]];
       }
     }
     e.inWater = anyWater ? sub : 0;
+    // arrastre de cuerpo entero con áreas según la dirección (coches)
+    if (fl.drag && sub > 0) {
+      const d = fl.drag;
+      const fsub = Math.min(1, sub / Math.max(1e-6, total));
+      cx /= sub; cy /= sub; cz /= sub;
+      const v = b.pointVel(cx, cy, cz, tV);
+      const l = b.dirToLocal(v[0], v[1], v[2], tL);
+      const hs = Math.min(1, fsub * 1.6);
+      const ax = d.side * hs, ay = d.bottom * Math.min(1, fsub * 4), az = d.front * hs;
+      const fx = -0.5 * RHO_W * 1.0 * ax * Math.abs(l[0]) * l[0] - 300 * ax * l[0];
+      const fy = -0.5 * RHO_W * 1.1 * ay * Math.abs(l[1]) * l[1] - 900 * ay * l[1];
+      const fz = -0.5 * RHO_W * 0.75 * az * Math.abs(l[2]) * l[2] - 150 * az * l[2];
+      const wv = b.dirToWorld(fx, fy, fz, tQ);
+      b.addForceAt(wv[0], wv[1], wv[2], cx, cy, cz);
+      // giro amortiguado en el agua
+      const k = 1500 * fsub;
+      b.torque[0] -= b.angVel[0] * k * 2;
+      b.torque[1] -= b.angVel[1] * k;
+      b.torque[2] -= b.angVel[2] * k * 2;
+    }
   }
 
   // vacía eventos acumulados (impactos, roces, salpicaduras) del último cuadro

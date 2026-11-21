@@ -69,7 +69,7 @@ def skies():
         lum = im.mean(axis=2)
         y, x = np.unravel_index(np.argmax(cv2.GaussianBlur(lum, (31, 31), 0)), lum.shape)
         h, w = lum.shape
-        exposure = {'day': 1.0, 'sunset': 1.1, 'night': 3.0}[name]
+        exposure = {'day': 1.0, 'sunset': 1.1, 'night': 0.22}[name]
         ldr = aces(im * exposure)
         ldr = np.where(ldr <= 0.0031308, ldr * 12.92, 1.055 * np.power(ldr, 1 / 2.4) - 0.055)
         out = Image.fromarray((np.clip(ldr, 0, 1) * 255 + 0.5).astype(np.uint8))

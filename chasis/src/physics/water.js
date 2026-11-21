@@ -88,7 +88,7 @@ export class WaterSim {
       const d = occ[k] - prevOcc[k];
       if (d !== 0 && speed[k] > 0) {
         h[k] -= d * 0.5;
-        foam[k] = Math.min(1, foam[k] + Math.abs(d) * 4);
+        foam[k] = Math.min(1, foam[k] + Math.abs(d) * 0.8);
       }
       prevOcc[k] = occ[k];
       occ[k] = 0;
@@ -122,7 +122,7 @@ export class WaterSim {
         else if (h[k] < -0.6) h[k] = -0.6;
       }
     }
-    for (let k = 0; k < foam.length; k++) foam[k] = Math.max(0, foam[k] - dt * 0.35 + Math.max(0, Math.abs(v[k]) - 0.8) * dt * 0.6);
+    for (let k = 0; k < foam.length; k++) foam[k] = Math.max(0, foam[k] - dt * 0.5 + Math.max(0, Math.abs(v[k]) - 0.6) * dt * 0.8);
     this.version++;
   }
 }

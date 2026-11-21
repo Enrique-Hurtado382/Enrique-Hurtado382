@@ -101,11 +101,11 @@ export function buildFloats(spec) {
           z: z - com[2],
           vol,
           h: Math.max(0.15, h),
-          area: (hw * 2 * 0.33) * 0.25,
+          area: 0,
           cd: 0.9,
           flood: 0,
           group,
-          floodRate: group === 'cabin' ? 0.012 : group === 'bay' ? 0.06 : 0.03,
+          floodRate: group === 'cabin' ? (li === 0 ? 0.03 : 0.012) : group === 'bay' ? 0.15 : 0.05,
           maxFlood: group === 'cabin' ? 1 : 0.95,
           rad: 0.5,
         });
@@ -113,5 +113,12 @@ export function buildFloats(spec) {
     }
   }
   floats.total = total;
+  // áreas para el arrastre del agua (frontal, lateral, inferior)
+  floats.drag = {
+    front: spec.dims.width * spec.dims.height * 0.85,
+    side: spec.dims.length * spec.dims.height * 0.8,
+    bottom: spec.dims.length * spec.dims.width * 0.8,
+    height: spec.dims.height,
+  };
   return floats;
 }

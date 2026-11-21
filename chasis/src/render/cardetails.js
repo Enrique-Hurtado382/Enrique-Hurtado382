@@ -14,7 +14,7 @@ export function makeMaterials(spec, paint) {
   const blackGloss = new THREE.MeshStandardMaterial({ color: 0x050506, metalness: 0.3, roughness: 0.12 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0x18191b, metalness: 0, roughness: 0.75 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x1b2328, metalness: 0, roughness: 0.03, transparent: true, opacity: 0.3, envMapIntensity: 1.8, side: THREE.DoubleSide, depthWrite: false });
-  const darkGlass = new THREE.MeshPhysicalMaterial({ color: 0x07090a, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.82, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
+  const darkGlass = new THREE.MeshPhysicalMaterial({ color: 0x030405, metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.94, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
   const lens = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.22, envMapIntensity: 2, depthWrite: false });
   const under = new THREE.MeshStandardMaterial({ color: 0x1c1c1d, metalness: 0.3, roughness: 0.85 });
   const inner = new THREE.MeshStandardMaterial({ color: 0x141416, metalness: 0.1, roughness: 0.8, side: THREE.DoubleSide });

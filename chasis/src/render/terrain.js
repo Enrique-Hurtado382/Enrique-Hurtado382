@@ -474,7 +474,7 @@ export class WorldVisual {
       const g = new THREE.PlaneGeometry(p.x1 - p.x0, p.z1 - p.z0);
       g.rotateX(-Math.PI / 2);
       g.translate((p.x0 + p.x1) / 2, p.level, (p.z0 + p.z1) / 2);
-      const m = new THREE.MeshStandardMaterial({ color: 0x2a2217, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.82 });
+      const m = new THREE.MeshPhysicalMaterial({ color: 0x0e0a06, roughness: 0.05, metalness: 0, ior: 1.333, transparent: true, opacity: 0.7 });
       const mesh = new THREE.Mesh(g, m);
       mesh.renderOrder = 3;
       this.group.add(mesh);
@@ -584,7 +584,7 @@ export class WorldVisual {
 }
 
 function waterMaterial(hTex, dTex, fTex, w) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0x1b4a52, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.85, envMapIntensity: 1.2, clearcoat: 0 });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0x0a1f24, roughness: 0.03, metalness: 0.0, ior: 1.333, transparent: true, opacity: 0.85, envMapIntensity: 1.0, clearcoat: 0 });
   const u = { tH: { value: hTex }, tD: { value: dTex }, tF: { value: fTex }, uTime: { value: 0 }, uRect: { value: new THREE.Vector4(w.x0, w.z0, w.x1 - w.x0, w.z1 - w.z0) } };
   m.userData.uniforms = u;
   m.onBeforeCompile = (shader) => {
@@ -613,10 +613,11 @@ normal = normalize((viewMatrix * vec4(normalize(nW), 0.0)).xyz);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float dep = texture2D(tD, vUvW).r;
 float foam = clamp(texture2D(tF, vUvW).r, 0.0, 1.0);
-diffuseColor.rgb = mix(vec3(0.33, 0.42, 0.36), vec3(0.05, 0.17, 0.2), smoothstep(0.0, 1.6, dep));
-diffuseColor.a = mix(0.45, 0.93, smoothstep(0.0, 1.2, dep));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), foam * 0.85);
-diffuseColor.a = max(diffuseColor.a, foam);`);
+diffuseColor.rgb = mix(vec3(0.07, 0.09, 0.07), vec3(0.008, 0.035, 0.04), smoothstep(0.0, 1.4, dep));
+diffuseColor.a = mix(0.32, 0.94, smoothstep(0.0, 1.3, dep));
+float foamN = 0.6 + 0.4 * sin(vWP.x * 9.0 + uTime) * sin(vWP.z * 11.0 - uTime * 0.7);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78), foam * 0.55 * foamN);
+diffuseColor.a = max(diffuseColor.a, foam * 0.55 * foamN);`);
   };
   m.customProgramCacheKey = () => 'chasis-water';
   return m;

@@ -100,7 +100,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .list button { text-align: left; }
 .slider { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin: 12px 0; font-size: 14px; }
 .slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
-.slider.big { font-weight: 700; }
+.slider.strong { font-weight: 700; font-size: 16px; }
 .slider output { color: var(--accent); font-variant-numeric: tabular-nums; }
 .check { display: flex; gap: 10px; align-items: center; margin: 10px 0; font-size: 14px; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
