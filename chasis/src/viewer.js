@@ -1,7 +1,7 @@
 // Visor de desarrollo: muestra los tres coches para revisar el modelado.
 // Uso: www/viewer.html?car=eleanor&view=front
 import * as THREE from 'three';
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { loadEnvPng } from './render/env.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CARS, byId } from './vehicles/specs.js';
 import { Vehicle } from './physics/vehicle.js';
@@ -32,12 +32,14 @@ const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshSt
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
-new HDRLoader().load('sky/day.hdr', (t) => {
-  t.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = t;
-  scene.background = t;
-  window.__ready = true;
-});
+fetch('sky/skies.json')
+  .then((r) => r.json())
+  .then((info) => loadEnvPng('sky/day-env.png', info.day.envMax))
+  .then((t) => {
+    scene.environment = t;
+    scene.background = t;
+    window.__ready = true;
+  });
 const terrain = new Terrain(MAP);
 const ids = params.get('car') ? [params.get('car')] : CARS.map((c) => c.id);
 const visuals = [];

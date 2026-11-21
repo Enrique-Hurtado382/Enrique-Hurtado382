@@ -2,16 +2,19 @@
  "day": {
   "u": 0.595,
   "v": 0.2339,
-  "source": "kloofendal_48d_partly_cloudy_puresky"
+  "source": "kloofendal_48d_partly_cloudy_puresky",
+  "envMax": 61184.0
  },
  "sunset": {
   "u": 0.6064,
   "v": 0.4863,
-  "source": "belfast_sunset_puresky"
+  "source": "belfast_sunset_puresky",
+  "envMax": 44.5
  },
  "night": {
   "u": 0.5986,
   "v": 0.4053,
-  "source": "kloppenheim_02_puresky"
+  "source": "kloppenheim_02_puresky",
+  "envMax": 42240.0
  }
 }

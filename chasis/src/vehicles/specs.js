@@ -61,7 +61,7 @@ export const ELEANOR = {
   engineBay: { z: 1.65, y: 0.62, front: true },
   intake: { x: 0, y: 0.98, z: 1.35 },
   exhaust: [{ x: 0.62, y: 0.17, z: -0.45, dir: [1, 0, 0] }, { x: -0.62, y: 0.17, z: -0.45, dir: [-1, 0, 0] }],
-  driver: { x: 0.37, y: 1.08, z: -0.36 },
+  driver: { x: 0.37, y: 1.09, z: -0.5 },
   audio: {
     kind: 'samples',
     file: 'eleanor',
@@ -132,7 +132,7 @@ export const HURACAN = {
   engineBay: { z: -1.0, y: 0.55, front: false },
   intake: { x: 0.85, y: 0.78, z: -0.85 },
   exhaust: [{ x: 0.1, y: 0.82, z: -2.27, dir: [0, 0.2, -1] }, { x: -0.1, y: 0.82, z: -2.27, dir: [0, 0.2, -1] }],
-  driver: { x: 0.36, y: 0.96, z: -0.34 },
+  driver: { x: 0.36, y: 0.97, z: -0.46 },
   audio: {
     kind: 'samples',
     file: 'huracan',
@@ -198,10 +198,10 @@ export const TESLA = {
   engineBay: { z: 0.0, y: 0.25, front: false, battery: true },
   intake: null,
   exhaust: [],
-  driver: { x: 0.38, y: 1.14, z: -0.12 },
+  driver: { x: 0.38, y: 1.15, z: -0.3 },
   audio: { kind: 'electric', gain: 1.0, horn: [415, 523] },
-  paint: { color: '#e9ecef', metal: 0.35, rough: 0.22 },
-  colors: ['#e9ecef', '#a3121c', '#1a3f7a', '#5c6166', '#0e0e10', '#9aa3ad'],
+  paint: { color: '#dfe3e7', metal: 0.3, rough: 0.2 },
+  colors: ['#dfe3e7', '#a3121c', '#1a3f7a', '#5c6166', '#0e0e10', '#9aa3ad'],
   speedLimit: 262 / 3.6,
 };
 

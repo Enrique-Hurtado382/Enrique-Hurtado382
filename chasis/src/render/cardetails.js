@@ -169,6 +169,33 @@ export class Detailer {
     return unit;
   }
 
+  // Faro/piloto integrado en la chapa: base oscura + emisor con forma + lente
+  lightPatch(part, { type, side, z0, z1, c0, c1, color, shape, flipU = false }) {
+    const nz = 8, nc = 5;
+    this.patch(part, z0, z1, c0, c1, side, this.m.blackGloss, 0.002, nz, nc);
+    const emMat = new THREE.MeshStandardMaterial({
+      color: 0x000000,
+      emissive: new THREE.Color(color),
+      emissiveIntensity: 0,
+      emissiveMap: shape ? lightShape(shape) : null,
+      roughness: 0.3,
+      transparent: true,
+      alphaMap: shape ? lightShape(shape) : null,
+    });
+    const em = this.patch(part, z0, z1, c0, c1, side, emMat, 0.004, nz, nc);
+    if (flipU) {
+      const uv = em.geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+    }
+    const offMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.25), roughness: 0.2 });
+    const lens = this.patch(part, z0, z1, c0, c1, side, this.m.lens, 0.007, nz, nc);
+    const zc = (z0 + z1) / 2, cc = (c0 + c1) / 2;
+    const { p, n } = this.surf(zc, cc, side);
+    const unit = { type, side, mat: emMat, offMat, group: lens, pos: p, normal: n, intensity: 1, broken: false, part };
+    this.addLight(unit);
+    return unit;
+  }
+
   mirror(side, z, y, style) {
     const s = this.shape;
     const x = s.sideX(z, y) - 0.01;
@@ -354,11 +381,7 @@ export function huracanDetails(d) {
   d.onFace('bumperF', true, 0, 0.21, 0.24, 0.09, m.grille, 0.012, 0.02);
   // faros finos con DRL en Y
   for (const side of [1, -1]) {
-    const z = 2.06;
-    const c = d.colAtX(z, 0.66);
-    const sp = d.surf(z, c, side);
-    const n = V(0.25 * side, 0.55, 0.8).normalize();
-    d.light('bumperF', { type: 'head', side, w: 0.32, h: 0.06, p: sp.p.clone().addScaledVector(sp.n, 0.002), n, color: 0xf2f6ff, depth: 0.014, shape: 'Y' });
+    d.lightPatch('bumperF', { type: 'head', side, z0: 1.9, z1: 2.2, c0: COL.edge - 0.6, c1: COL.edge + 1.6, color: 0xf2f6ff, shape: 'Y', flipU: true });
     d.light('bumperF', { type: 'ind', side, w: 0.08, h: 0.03, p: V(0.74 * side, 0.36, zF - 0.08), n: V(0.4 * side, 0, 1).normalize(), color: 0xff8a00, depth: 0.02 });
   }
   // respiraderos del capó y persianas sobre las aletas
@@ -440,12 +463,10 @@ export function teslaDetails(d) {
   d.onFace('bumperF', true, 0, 0.35, 0.95, 0.1, m.grille, 0.012, 0.03);
   for (const side of [1, -1]) {
     d.onFace('bumperF', true, 0.57 * side, 0.34, 0.12, 0.09, m.black, 0.012, 0.02);
-    const z = 2.18;
-    const c = d.colAtX(z, 0.66);
-    const sp = d.surf(z, c, side);
-    const n = V(0.35 * side, 0.35, 0.87).normalize();
-    d.light('bumperF', { type: 'head', side, w: 0.28, h: 0.07, p: sp.p.clone().addScaledVector(sp.n, 0.003), n, color: 0xf4f8ff, depth: 0.014, shape: 'strip' });
-    d.light('bumperF', { type: 'ind', side, w: 0.06, h: 0.025, p: sp.p.clone().addScaledVector(sp.n, 0.014).add(V(0.06 * side, -0.035, -0.06)), n, color: 0xff8a00, depth: 0.015 });
+    d.lightPatch('bumperF', { type: 'head', side, z0: 2.0, z1: 2.3, c0: COL.edge - 1.4, c1: COL.edge + 0.6, color: 0xf4f8ff, shape: 'strip', flipU: true });
+    d.lightPatch('bumperF', { type: 'ind', side, z0: 1.96, z1: 2.04, c0: COL.edge - 1.3, c1: COL.edge - 0.2, color: 0xff8a00 });
+    // pilotos traseros que envuelven la esquina
+    d.lightPatch('quarter' + (side > 0 ? 'L' : 'R'), { type: 'tail', side, z0: -2.52, z1: -2.28, c0: COL.belt - 0.6, c1: COL.belt + 0.4, color: 0xff1010, shape: 'bar' });
   }
   // tiradores enrasados y retrovisores
   for (const side of [1, -1]) {

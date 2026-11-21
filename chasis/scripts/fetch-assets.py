@@ -56,9 +56,15 @@ def skies():
     info = {}
     for name, asset in SKIES.items():
         f = files(asset)['hdri']
-        hdr = get(f['1k']['hdr']['url'])
-        with open(os.path.join(ROOT, 'sky', f'{name}.hdr'), 'wb') as fh:
-            fh.write(hdr)
+        # Iluminación/reflejos: HDR 1k → PNG con codificación logarítmica
+        tmp1 = os.path.join(ROOT, 'sky', '_env.hdr')
+        with open(tmp1, 'wb') as fh:
+            fh.write(get(f['1k']['hdr']['url']))
+        env = cv2.imread(tmp1, cv2.IMREAD_ANYDEPTH | cv2.IMREAD_COLOR)[:, :, ::-1].astype(np.float32)
+        os.unlink(tmp1)
+        vmax = float(env.max())
+        enc = np.clip(np.round(np.log2(1 + np.maximum(env, 0)) / np.log2(1 + vmax) * 255), 0, 255).astype(np.uint8)
+        Image.fromarray(enc).save(os.path.join(ROOT, 'sky', f'{name}-env.png'), optimize=True)
         # Fondo en alta resolución: HDR 4k (día) o 2k → JPG ya con tono aplicado
         res = '4k' if name == 'day' else '2k'
         tmp = os.path.join(ROOT, 'sky', '_tmp.hdr')
@@ -75,7 +81,7 @@ def skies():
         out = Image.fromarray((np.clip(ldr, 0, 1) * 255 + 0.5).astype(np.uint8))
         out.save(os.path.join(ROOT, 'sky', f'{name}.jpg'), quality=84, optimize=True)
         # Dirección del sol/luna (u, v de la imagen equirectangular)
-        info[name] = {'u': round(x / w, 4), 'v': round(y / h, 4), 'source': asset}
+        info[name] = {'u': round(x / w, 4), 'v': round(y / h, 4), 'envMax': round(vmax, 3), 'source': asset}
         print('cielo', name, '←', asset, info[name])
     with open(os.path.join(ROOT, 'sky', 'skies.json'), 'w') as fh:
         json.dump(info, fh, indent=1)

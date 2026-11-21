@@ -1,17 +1,55 @@
 // Renderizador, cielo (HDR para reflejos + JPG de alta resolución de fondo),
 // sol con sombras que siguen al coche, niebla, hora del día y postproceso.
 import * as THREE from 'three';
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 export const TIMES = {
-  day: { label: 'Día', sun: 3.2, sunColor: 0xfff4e6, env: 1.0, fog: 0xbfcad6, fogFar: 1800, exposure: 1.0, amb: 0.0 },
+  day: { label: 'Día', sun: 2.7, sunColor: 0xfff4e6, env: 1.0, fog: 0xbfcad6, fogFar: 1800, exposure: 0.95, amb: 0.0 },
   sunset: { label: 'Atardecer', sun: 2.2, sunColor: 0xffb070, env: 0.85, fog: 0xc9a58c, fogFar: 1500, exposure: 1.05, amb: 0.0 },
   night: { label: 'Noche', sun: 0.18, sunColor: 0x9db4ff, env: 0.18, fog: 0x0a0d14, fogFar: 700, exposure: 1.15, amb: 0.03 },
 };
+
+// Cielo HDR guardado como PNG con codificación logarítmica:
+// valor = 2^(byte/255 · log2(1 + máx)) − 1  (las páginas publicadas no sirven .hdr)
+export async function loadEnvPng(url, vmax) {
+  const img = await new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error('No se pudo cargar ' + url));
+    i.src = url;
+  });
+  const w = img.width, h = img.height;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const src = ctx.getImageData(0, 0, w, h).data;
+  const L = Math.log2(1 + vmax);
+  const lut = new Uint16Array(256);
+  for (let i = 0; i < 256; i++) lut[i] = THREE.DataUtils.toHalfFloat(Math.pow(2, (i / 255) * L) - 1);
+  const data = new Uint16Array(w * h * 4);
+  const one = THREE.DataUtils.toHalfFloat(1);
+  for (let y = 0; y < h; y++) {
+    const row = (h - 1 - y) * w; // la textura de datos va de abajo arriba
+    for (let x = 0; x < w; x++) {
+      const s = (y * w + x) * 4, d = (row + x) * 4;
+      data[d] = lut[src[s]];
+      data[d + 1] = lut[src[s + 1]];
+      data[d + 2] = lut[src[s + 2]];
+      data[d + 3] = one;
+    }
+  }
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.LinearSRGBColorSpace;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 
 export class Env {
   constructor(canvas, quality) {
@@ -46,7 +84,7 @@ export class Env {
     const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(r, target);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.35, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.35, 3.2);
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -85,8 +123,7 @@ export class Env {
 
   async loadSky(name, info, onProgress) {
     if (this.skies[name]) return this.skies[name];
-    const hdr = await new HDRLoader().loadAsync(`sky/${name}.hdr`);
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    const hdr = await loadEnvPng(`sky/${name}-env.png`, info[name].envMax);
     const env = this.pmrem.fromEquirectangular(hdr).texture;
     hdr.dispose();
     onProgress?.();
@@ -122,8 +159,9 @@ export class Env {
     this.renderer.toneMappingExposure = t.exposure;
     this.hemi.intensity = t.amb;
     this.night = name === 'night';
-    this.bloom.threshold = this.night ? 0.75 : 0.95;
-    this.bloom.strength = this.night ? 0.7 : 0.45;
+    // sólo brillan las luces (emisivos intensos), no la carrocería al sol
+    this.bloom.threshold = this.night ? 1.4 : 3.2;
+    this.bloom.strength = this.night ? 0.75 : 0.5;
   }
 
   // el sol sigue al punto de interés (sombras nítidas cerca del coche)
