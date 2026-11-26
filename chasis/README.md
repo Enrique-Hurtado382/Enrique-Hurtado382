@@ -65,7 +65,7 @@ También funciona con mando (gatillos, stick, A freno de mano, LB/RB marchas, Y 
 
 ## Sonido
 
-El motor del Eleanor y del Huracán suena con **tus grabaciones**: `scripts/build-engine-audio.py` mide las RPM reales a lo largo de cada audio (por las armónicas del motor) y guarda los tramos de arranque, ralentí, aceleración y retención. En el juego, el motor se reproduce por síntesis granular: en cada instante se toman fragmentos de la grabación que estaban a las mismas RPM que el motor simulado, con carga y sin carga mezclados según el acelerador. El sonido de arranque es el de la grabación. El Tesla, los neumáticos (chirrido, grava, arena, barro, agua), el viento, los golpes, la chapa, los cristales, las rozaduras, los intermitentes y el claxon se generan por código. En cámara lenta el sonido baja de tono.
+El motor del Eleanor y del Huracán suena con **tus grabaciones**: `scripts/build-engine-audio.py` mide las RPM reales a lo largo de cada audio (por las armónicas del motor) y guarda los tramos de arranque, ralentí, aceleración y retención. En el juego se reproducen tramos largos de esas grabaciones (ralentí, con carga y sin carga, mezclados según el acelerador) y, mientras suenan, se ajusta la velocidad de reproducción para que las RPM grabadas en cada instante coincidan con las del motor simulado; cuando hace falta, salta con un fundido al punto de la grabación con RPM más parecidas. El sonido de arranque es el de la grabación. El Tesla, los neumáticos (chirrido, grava, arena, barro, agua), el viento, los golpes, la chapa, los cristales, las rozaduras, los intermitentes y el claxon se generan por código. En cámara lenta el sonido baja de tono.
 
 Para regenerar los sonidos con otras grabaciones: pon los archivos en una carpeta y ejecuta
 
@@ -74,6 +74,17 @@ python3 scripts/build-engine-audio.py <carpeta>
 ```
 
 (los nombres de archivo y tramos están al principio del script).
+
+## Android (APK)
+
+```bash
+cd chasis
+npm install
+npm run android        # compila el juego y lo copia al proyecto Android
+npx cap open android   # abre Android Studio para instalarlo en el móvil
+```
+
+O, desde la terminal, con el SDK de Android instalado: `npm run apk` genera `android/app/build/outputs/apk/debug/app-debug.apk`. La app va a pantalla completa en horizontal; el botón "atrás" abre el menú. En el móvil empieza con calidad gráfica baja y controles táctiles (se cambian en **Menú → Ajustes**).
 
 ## Probar y compilar
 
@@ -112,6 +123,7 @@ chasis/
 │   └── ui/                # mandos y HUD
 ├── public/                # HTML, CSS, texturas, cielos y sonidos
 ├── scripts/               # compilación, texturas/cielos y sonidos de motor
+├── android/               # proyecto Android (Capacitor)
 └── test/                  # pruebas de la física
 ```
 
@@ -119,7 +131,7 @@ chasis/
 
 - Texturas de suelo y cielos HDR: **Poly Haven** (CC0), de [polyhaven.com](https://polyhaven.com) — `scripts/fetch-assets.py` las descarga y prepara.
 - Sonidos de motor: grabaciones aportadas por el usuario (Lamborghini Huracán V10 y Mustang "Eleanor"), procesadas con `scripts/build-engine-audio.py`.
-- Motor 3D: [three.js](https://threejs.org) (MIT).
+- Motor 3D: [three.js](https://threejs.org) (MIT). App Android: [Capacitor](https://capacitorjs.com) (MIT).
 - Coches, mapa, físicas, efectos y el resto de sonidos: generados por código en este proyecto.
 
 Uso personal: los nombres de los coches son marcas de sus fabricantes. Si algún día se publica, conviene cambiarlos por nombres inventados (como hacen otros simuladores).

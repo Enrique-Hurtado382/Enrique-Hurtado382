@@ -29,64 +29,170 @@ const HANN = (() => {
   return a;
 })();
 
-// ---------------- motor por síntesis granular ----------------
-class GranularEngine {
+// ---------------- motor con las grabaciones reales ----------------
+// Cada capa (ralentí, con carga, sin carga) reproduce tramos LARGOS de la
+// grabación. Mientras suena, se ajusta la velocidad de reproducción para que
+// las RPM grabadas en ese instante coincidan con las del motor del juego.
+// Si hace falta cambiar demasiado la velocidad, o se acaba el tramo, salta al
+// punto de la grabación con RPM más parecidas con un fundido cruzado.
+// Así se oye el timbre original del coche, no trocitos sintéticos.
+const XF = 0.14; // fundido cruzado (s)
+
+export class SampleEngine {
   constructor(ctx, out, buffer, meta, spec) {
     this.ctx = ctx;
     this.buffer = buffer;
     this.spec = spec;
+    this.out = out;
     this.map = curve(spec.audio.rpmMap);
-    this.pools = { on: [], off: [], idle: [] };
+    this.hop = meta.hop;
+    const pools = { on: [], off: [], idle: [] };
     for (const s of meta.segments) {
       if (s.kind === 'start') {
         this.start = s;
         continue;
       }
-      const pool = this.pools[s.kind];
+      s.end = s.t0 + s.dur;
+      const room = Math.min(0.6, s.dur * 0.45);
       for (let i = 0; i < s.rpm.length; i++) {
         const t = s.t0 + i * meta.hop;
-        if (t - s.t0 < 0.06 || s.t0 + s.dur - t < 0.06) continue;
-        pool.push({ t, rpm: s.rpm[i], rms: s.rms[i] || 0.05, seg: s });
+        if (t - s.t0 < 0.04 || s.end - t < room) continue;
+        pools[s.kind].push({ t, rpm: s.rpm[i], seg: s });
       }
     }
-    for (const k of Object.keys(this.pools)) {
-      const p = this.pools[k];
-      p.sorted = [...p].sort((a, b) => a.rpm - b.rpm);
-      p.min = p.sorted.length ? p.sorted[0].rpm : 0;
-      p.max = p.sorted.length ? p.sorted[p.sorted.length - 1].rpm : 0;
-      p.head = null;
-      const r = p.map((g) => g.rms).sort((a, b) => a - b);
-      p.refRms = r.length ? r[Math.floor(r.length * 0.6)] : 0.05;
-    }
-    this.onBus = ctx.createGain();
-    this.offBus = ctx.createGain();
-    this.offFilter = ctx.createBiquadFilter();
-    this.offFilter.type = 'lowpass';
-    this.offFilter.frequency.value = 2400;
-    this.offFilter.Q.value = 0.5;
-    this.offBus.connect(this.offFilter);
     this.master = ctx.createGain();
     this.master.gain.value = 0;
-    this.onBus.connect(this.master);
-    this.offFilter.connect(this.master);
     this.master.connect(out);
-    this.out = out;
-    this.next = 0;
-    this.grain = 0.085;
-    this.rpm = 0;
-    this.load = 0;
-    this.fade = 0;
-    this.on = false;
+    this.layers = {};
+    for (const k of ['idle', 'on', 'off']) {
+      const p = pools[k];
+      p.sort((a, b) => a.rpm - b.rpm);
+      const bus = ctx.createGain();
+      bus.gain.value = 0;
+      let node = bus;
+      let filter = null;
+      if (k === 'off') {
+        filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 3200;
+        filter.Q.value = 0.4;
+        bus.connect(filter);
+        node = filter;
+      }
+      node.connect(this.master);
+      const rmsAll = [];
+      for (const s of meta.segments) if (s.kind === k) for (const r of s.rms) rmsAll.push(r);
+      rmsAll.sort((a, b) => a - b);
+      this.layers[k] = {
+        kind: k, pool: p, bus, filter, voice: null,
+        min: p.length ? p[0].rpm : 0, max: p.length ? p[p.length - 1].rpm : 0,
+        ref: rmsAll.length ? rmsAll[Math.floor(rmsAll.length * 0.6)] : 0.05,
+        w: 0,
+      };
+    }
+    this.startEnds = 0;
+    this.idleRpm = this.map(spec.powertrain.units[0].engine.idle);
   }
 
-  playStart() {
+  // RPM / volumen grabados en un instante de un tramo
+  rec(seg, t, field = 'rpm') {
+    const arr = seg[field];
+    const f = (t - seg.t0) / this.hop;
+    const i = Math.max(0, Math.min(arr.length - 2, Math.floor(f)));
+    const u = Math.max(0, Math.min(1, f - i));
+    return arr[i] * (1 - u) + arr[i + 1] * u;
+  }
+
+  pick(L, target) {
+    const p = L.pool;
+    if (!p.length) return null;
+    let lo = 0, hi = p.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (p[m].rpm < target) lo = m;
+      else hi = m;
+    }
+    const i = Math.abs(p[lo].rpm - target) < Math.abs(p[hi].rpm - target) ? lo : hi;
+    // entre los puntos con casi las mismas RPM, uno al azar (evita repetir siempre el mismo)
+    let a = i, b = i;
+    while (a > 0 && Math.abs(p[a - 1].rpm - p[i].rpm) / p[i].rpm < 0.025) a--;
+    while (b < p.length - 1 && Math.abs(p[b + 1].rpm - p[i].rpm) / p[i].rpm < 0.025) b++;
+    return p[a + Math.floor(Math.random() * (b - a + 1))];
+  }
+
+  startVoice(L, g, now, level) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(level, now + XF);
+    src.connect(gain).connect(L.bus);
+    src.start(now, g.t, g.seg.end - g.t);
+    return { src, gain, seg: g.seg, pos: g.t, born: now, level };
+  }
+
+  stopVoice(v, now) {
+    if (!v) return;
+    v.gain.gain.cancelScheduledValues(now);
+    v.gain.gain.setValueAtTime(v.gain.gain.value, now);
+    v.gain.gain.linearRampToValueAtTime(0, now + XF);
+    try {
+      v.src.stop(now + XF + 0.03);
+    } catch (e) {
+      /* ya parada */
+    }
+  }
+
+  layer(L, target, weight, now, dt, pitchMul) {
+    if (weight < 0.01 || !L.pool.length) {
+      if (L.voice && L.w > 0) L.bus.gain.setTargetAtTime(0, now, 0.05);
+      L.w = 0;
+      if (L.voice && now - (L.idleSince ?? now) > 0.6) {
+        this.stopVoice(L.voice, now);
+        L.voice = null;
+      }
+      L.idleSince = L.idleSince ?? now;
+      return;
+    }
+    L.idleSince = undefined;
+    let v = L.voice;
+    // destino dentro de lo grabado (fuera de rango se estira la velocidad)
+    const clampT = Math.max(L.min * 0.98, Math.min(L.max * 1.02, target));
+    let recRpm = v ? this.rec(v.seg, v.pos) : 0;
+    const need =
+      !v ||
+      v.pos > v.seg.end - XF - 0.05 ||
+      Math.abs(Math.log(clampT / recRpm)) > 0.16;
+    if (need) {
+      const g = this.pick(L, clampT);
+      if (!g) return;
+      const lvl = this.levelAt(L, g.seg, g.t);
+      const nv = this.startVoice(L, g, now, lvl);
+      this.stopVoice(v, now);
+      L.voice = v = nv;
+      recRpm = g.rpm;
+    }
+    const rate = clamp((target / recRpm) * pitchMul, 0.45, 2.3);
+    v.src.playbackRate.setTargetAtTime(rate, now, 0.015);
+    v.pos += rate * dt;
+    if (now > v.born + XF + 0.01) v.gain.gain.setTargetAtTime(this.levelAt(L, v.seg, v.pos), now, 0.08);
+    L.bus.gain.setTargetAtTime(weight, now, 0.04);
+    L.w = weight;
+  }
+
+  // compensa subidas y bajadas de volumen de la grabación (cámara que se mueve…)
+  levelAt(L, seg, t) {
+    const r = Math.max(0.003, this.rec(seg, t, 'rms'));
+    return clamp(Math.pow(L.ref / r, 0.6), 0.55, 2.0);
+  }
+
+  playStart(now = this.ctx.currentTime) {
     if (!this.start) return 0;
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffer;
     const g = this.ctx.createGain();
-    g.gain.value = 0.9 * (this.spec.audio.gain || 1);
+    g.gain.value = 0.95 * (this.spec.audio.gain || 1);
     src.connect(g).connect(this.out);
-    const now = this.ctx.currentTime;
     src.start(now, this.start.t0, this.start.dur);
     this.startEnds = now + this.start.dur;
     this.startSrc = src;
@@ -94,93 +200,38 @@ class GranularEngine {
     return this.start.dur;
   }
 
-  stopStart() {
+  stopStart(now = this.ctx.currentTime) {
     if (this.startSrc) {
-      const now = this.ctx.currentTime;
       this.startGain.gain.setTargetAtTime(0, now, 0.05);
       this.startSrc.stop(now + 0.3);
       this.startSrc = null;
     }
   }
 
-  pick(pool, target) {
-    const s = pool.sorted;
-    if (!s.length) return null;
-    // ¿seguir donde íbamos?
-    if (pool.head) {
-      const h = pool.head;
-      const nxt = h.seg && h.t + this.grain * 0.5 * (target / h.rpm) < h.seg.t0 + h.seg.dur - 0.06 ? this.at(h.seg, h.t + this.grain * 0.5 * clamp(target / h.rpm, 0.5, 2)) : null;
-      if (nxt && Math.abs(nxt.rpm - target) / target < 0.035) return nxt;
-    }
-    let lo = 0, hi = s.length - 1;
-    while (hi - lo > 1) {
-      const m = (lo + hi) >> 1;
-      if (s[m].rpm < target) lo = m;
-      else hi = m;
-    }
-    let best = Math.abs(s[lo].rpm - target) < Math.abs(s[hi].rpm - target) ? lo : hi;
-    // un poco de variación entre candidatos cercanos
-    const span = Math.max(1, Math.floor(s.length * 0.01));
-    best = clamp(best + Math.round((Math.random() - 0.5) * 2 * span), 0, s.length - 1);
-    return s[best];
-  }
-
-  at(seg, t) {
-    const i = Math.round((t - seg.t0) / 0.01);
-    if (i < 0 || i >= seg.rpm.length) return null;
-    return { t, rpm: seg.rpm[i], rms: seg.rms[i] || 0.05, seg };
-  }
-
-  play(pool, bus, target, when, gain, pitchMul) {
-    const g0 = this.pick(pool, target);
-    if (!g0) return;
-    pool.head = g0;
-    const rate = clamp((target / g0.rpm) * pitchMul, 0.45, 2.3);
-    const dur = this.grain;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.buffer;
-    src.playbackRate.value = rate;
-    const env = this.ctx.createGain();
-    env.gain.value = 0;
-    const level = clamp((pool.refRms / Math.max(0.004, g0.rms)) ** 0.7, 0.4, 2.5) * gain;
-    const curveArr = new Float32Array(HANN.length);
-    for (let i = 0; i < HANN.length; i++) curveArr[i] = HANN[i] * level;
-    env.gain.setValueCurveAtTime(curveArr, when, dur);
-    src.connect(env).connect(bus);
-    const off = Math.max(0, g0.t - (dur * rate) / 2);
-    src.start(when, off, dur * rate + 0.01);
-    src.stop(when + dur + 0.02);
-  }
-
-  update(rpm, load, running, pitchMul, volume) {
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const target = Math.max(200, this.map(rpm));
-    this.rpm = target;
-    const startFade = this.startEnds ? smoothstep(this.startEnds - 1.0, this.startEnds - 0.1, now) : 1;
-    const want = running ? volume * startFade : 0;
-    this.master.gain.setTargetAtTime(want * (this.spec.audio.gain || 1), now, running ? 0.05 : 0.12);
-    if (!running && this.master.gain.value < 0.002) {
-      this.next = now;
+  update(rpm, load, running, pitchMul, volume, now = this.ctx.currentTime, dt = 1 / 60) {
+    dt = Math.min(dt, 0.1);
+    const target = Math.max(250, this.map(rpm));
+    // el ralentí entra cuando el sonido de arranque grabado está terminando
+    const startFade = this.startEnds ? smoothstep(this.startEnds - 1.2, this.startEnds - 0.2, now) : 1;
+    const want = running ? volume * startFade * (this.spec.audio.gain || 1) : 0;
+    this.master.gain.setTargetAtTime(want, now, running ? 0.06 : 0.15);
+    const L = this.layers;
+    if (!running) {
+      for (const k in L) this.layer(L[k], target, 0, now, dt, pitchMul);
       return;
     }
-    if (this.next < now) this.next = now + 0.01;
-    const idleRpm = this.map(this.spec.powertrain.units[0].engine.idle);
-    const P = this.pools;
-    const wIdle = P.idle.length ? (1 - smoothstep(idleRpm * 1.05, idleRpm * 1.45, target)) * (1 - smoothstep(0.35, 0.7, load)) : 0;
-    const offUsable = P.off.length && target > P.off.min * 0.6 && target < P.off.max * 1.7;
-    const wOn = (1 - wIdle) * (offUsable ? clamp(0.15 + load * 1.1, 0, 1) : 1);
-    const wOff = offUsable ? (1 - wIdle) * clamp(1 - load * 1.2, 0, 1) : 0;
-    this.offFilter.frequency.setTargetAtTime(offUsable ? 3500 : 900 + load * 6000, now, 0.05);
-    const step = this.grain / 2;
-    while (this.next < now + 0.12) {
-      const w = this.next;
-      if (wIdle > 0.02) this.play(P.idle, this.onBus, target, w, wIdle, pitchMul);
-      if (wOn > 0.02) this.play(P.on, this.onBus, target, w, wOn * (0.55 + 0.45 * load), pitchMul);
-      if (wOff > 0.02) this.play(P.off, this.offBus, target, w, wOff * 0.6, pitchMul);
-      if (!offUsable && wOn < 0.99) this.play(P.on, this.offBus, target, w, (1 - load) * 0.45 * (1 - wIdle), pitchMul);
-      this.next += step;
-    }
+    const wIdle = L.idle.pool.length ? (1 - smoothstep(this.idleRpm * 1.08, this.idleRpm * 1.55, target)) * (1 - smoothstep(0.3, 0.65, load)) : 0;
+    const offOk = L.off.pool.length && target > L.off.min * 0.7 && target < L.off.max * 1.5;
+    const l = clamp(load, 0, 1);
+    // con carga / sin carga (si no hay grabación sin carga a esas RPM, se usa la de
+    // carga más apagada)
+    let wOn = (1 - wIdle) * (offOk ? Math.sqrt(clamp(0.1 + l * 1.1, 0, 1)) : 1);
+    const wOff = offOk ? (1 - wIdle) * Math.sqrt(clamp(1 - l * 1.15, 0, 1)) : 0;
+    if (!offOk) wOn *= 0.55 + 0.45 * l;
+    if (L.off.filter) L.off.filter.frequency.setTargetAtTime(3200, now, 0.1);
+    this.layer(L.idle, target, wIdle, now, dt, pitchMul);
+    this.layer(L.on, target, wOn, now, dt, pitchMul);
+    this.layer(L.off, target, wOff, now, dt, pitchMul);
   }
 }
 
@@ -301,7 +352,13 @@ export class Audio {
     this.whine.connect(this.whineGain).connect(this.cabin);
     this.whine.start();
     this.ready = true;
-    if (ctx.state === 'suspended') await ctx.resume();
+    // OJO: no esperar a ctx.resume() aquí: el navegador sólo deja arrancar el
+    // audio después de un toque/clic, y esperar bloquearía la carga del juego.
+  }
+
+  // llamar desde un gesto del usuario (botón Empezar, primer toque…)
+  unlock() {
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   async loadCar(spec) {
@@ -330,7 +387,7 @@ export class Audio {
       }, 400);
     }
     this.spec = spec;
-    if (spec.audio.kind === 'samples' && this.buffers[spec.audio.file]) this.engine = new GranularEngine(this.ctx, this.cabin, this.buffers[spec.audio.file], this.meta[spec.audio.file], spec);
+    if (spec.audio.kind === 'samples' && this.buffers[spec.audio.file]) this.engine = new SampleEngine(this.ctx, this.cabin, this.buffers[spec.audio.file], this.meta[spec.audio.file], spec);
     else if (spec.audio.kind === 'electric') this.engine = new ElectricMotor(this.ctx, this.cabin, this.white);
     else this.engine = null;
     this.hornNodes = null;
@@ -362,7 +419,7 @@ export class Audio {
     if (this.engine) {
       if (spec.audio.kind === 'samples') {
         if (this.engine.startSrc && !eng.starting && !eng.running) this.engine.stopStart();
-        this.engine.update(eng.rpm, eng.load, eng.running, pitchMul, 0.85);
+        this.engine.update(eng.rpm, eng.load, eng.running, pitchMul, 0.9, this.ctx.currentTime, dt);
       } else this.engine.update(eng.rpm, Math.abs(eng.torqueOut) / eng.maxTorque, Math.abs(v.speedFwd), pitchMul, eng.running ? 1 : 0);
     }
     // sobrealimentador (Eleanor)

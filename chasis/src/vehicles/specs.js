@@ -65,9 +65,9 @@ export const ELEANOR = {
   audio: {
     kind: 'samples',
     file: 'eleanor',
-    rpmMap: [[0, 0], [1000, 1250], [3000, 3050], [4000, 3950], [7000, 6200]],
+    rpmMap: [[0, 0], [1000, 1300], [3000, 3100], [4000, 3900], [7000, 5300]],
     gain: 1.0,
-    supercharger: 0.06,
+    supercharger: 0.025,
     horn: [370, 466],
   },
   paint: { color: '#8e9296', metal: 0.75, rough: 0.32, stripes: '#111214' },

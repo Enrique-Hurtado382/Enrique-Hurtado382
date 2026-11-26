@@ -1,20 +1,26 @@
 {
   "name": "chasis",
   "version": "0.1.0",
-  "description": "Chasis: simulador de conducción con físicas y daños realistas.",
+  "description": "Chasis: simulador de conducción con físicas y daños realistas (navegador y Android).",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --serve",
     "test": "node --test test/*.test.js",
-    "textures": "node scripts/fetch-textures.mjs"
+    "textures": "node scripts/fetch-textures.mjs",
+    "android": "npm run build && npx cap sync android",
+    "apk": "npm run android && cd android && ./gradlew assembleDebug"
   },
   "license": "UNLICENSED",
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "esbuild": "^0.28.2"
   }
 }

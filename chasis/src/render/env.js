@@ -92,7 +92,9 @@ export class Env {
 
   applyQuality(q) {
     this.quality = q;
-    const ratio = Math.min(window.devicePixelRatio || 1, q === 'alta' ? 2 : q === 'media' ? 1.5 : 1);
+    // en "baja" un poco más que 1 en pantallas muy densas (móviles), para que no se vea borroso
+    const dpr = window.devicePixelRatio || 1;
+    const ratio = Math.min(dpr, q === 'alta' ? 2 : q === 'media' ? 1.5 : dpr > 2 ? 1.25 : 1);
     this.renderer.setPixelRatio(ratio);
     const size = q === 'alta' ? 4096 : q === 'media' ? 2048 : 1024;
     this.sun.shadow.mapSize.set(size, size);

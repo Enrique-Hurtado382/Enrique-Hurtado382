@@ -18,6 +18,7 @@ import { Input } from './ui/input.js';
 import { Hud } from './ui/hud.js';
 import { Audio } from './audio/audio.js';
 import { clamp } from './physics/util.js';
+import { App } from '@capacitor/app';
 
 const $ = (id) => document.getElementById(id);
 const PARAMS = new URLSearchParams(location.search);
@@ -143,7 +144,8 @@ class Game {
     $('loading').hidden = true;
     $('hud').hidden = false;
     $('touch').hidden = !this.settings.touch;
-    this.audio.ctx?.resume();
+    document.body.classList.toggle('touch-mode', !!this.settings.touch);
+    this.audio.unlock();
     this.started = true;
     this.startEngine(this.player);
     this.hud.toast('Esc: menú · C: cámaras · T: cámara lenta', 3.5);
@@ -667,6 +669,18 @@ class Game {
       gb.shift(gb.gear === 0 ? 1 : 0);
     });
     // arrastrar para girar la cámara
+    // Android: el botón "atrás" abre/cierra el menú en vez de salir
+    try {
+      App.addListener('backButton', () => {
+        if (this.started) this.toggleMenu();
+      });
+      App.addListener('pause', () => this.audio.ctx?.suspend());
+      App.addListener('resume', () => this.audio.unlock());
+    } catch {}
+    // el audio sólo puede arrancar tras un gesto del usuario
+    const unlock = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
     const canvas = $('view');
     let drag = null;
     canvas.addEventListener('pointerdown', (e) => {
@@ -783,6 +797,7 @@ class Game {
       this.settings.touch = e.target.checked;
       store.set('touch', e.target.checked);
       $('touch').hidden = !e.target.checked;
+      document.body.classList.toggle('touch-mode', e.target.checked);
     };
     this.refreshMenu();
   }

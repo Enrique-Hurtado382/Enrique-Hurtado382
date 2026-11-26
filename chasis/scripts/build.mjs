@@ -13,7 +13,7 @@ mkdirSync(out, { recursive: true });
 cpSync(`${root}public`, out, { recursive: true });
 
 const options = {
-  entryPoints: { game: `${root}src/main.js`, viewer: `${root}src/viewer.js` },
+  entryPoints: { game: `${root}src/main.js`, ...(serve || process.env.DEVTOOLS ? { viewer: `${root}src/viewer.js`, audiotest: `${root}src/audiotest.js` } : {}) },
   bundle: true,
   format: 'esm',
   target: ['es2020', 'chrome90', 'safari15'],

@@ -11,7 +11,7 @@ import { buildCollider } from './vehicles/collision.js';
 import { CarVisual } from './render/car.js';
 
 const params = new URLSearchParams(location.search);
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -28,6 +28,7 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = sun.shadow.camera.bottom = -8;
 sun.shadow.camera.right = sun.shadow.camera.top = 8;
 scene.add(sun);
+const iconMode = params.get('icon');
 const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: 0x6b6b6b, roughness: 0.9 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -37,7 +38,8 @@ fetch('sky/skies.json')
   .then((info) => loadEnvPng('sky/day-env.png', info.day.envMax))
   .then((t) => {
     scene.environment = t;
-    scene.background = t;
+    scene.background = iconMode ? new THREE.Color(0x0d1014) : t;
+    if (iconMode) ground.visible = false;
     window.__ready = true;
   });
 const terrain = new Terrain(MAP);
@@ -69,7 +71,7 @@ const views = {
   low: [4.5, 0.6, 5.5],
 };
 camera.position.set(...(views[view] || views.threeq));
-if (ids.length === 1) camera.position.multiplyScalar(0.55);
+if (ids.length === 1) camera.position.multiplyScalar(0.55 * (+params.get('zoom') || 1));
 controls.target.set(0, 0.6, 0);
 controls.update();
 function loop() {

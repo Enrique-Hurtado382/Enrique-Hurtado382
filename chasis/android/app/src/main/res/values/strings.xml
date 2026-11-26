@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Chasis</string>
+    <string name="title_activity_main">Chasis</string>
+    <string name="package_name">com.enriquehurtado.chasis</string>
+    <string name="custom_url_scheme">com.enriquehurtado.chasis</string>
+</resources>

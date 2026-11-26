@@ -42,17 +42,20 @@ function buildSplat(terrain, map) {
     else if (s === S.MUD) imgB.data[o + 1] = 255;
     else if (s === S.COBBLE) imgB.data[o + 2] = 255;
   };
-  // zonas planas (rectángulos y círculos) → muestreo sólo dentro de ellas
-  const regions = [...map.zones, ...map.features.filter((f) => f.s !== undefined)];
-  for (const r of regions) {
-    const i0 = Math.max(0, Math.floor(px(r.x0))), i1 = Math.min(SPLAT - 1, Math.ceil(px(r.x1)));
-    const j0 = Math.max(0, Math.floor(pz(r.z0))), j1 = Math.min(SPLAT - 1, Math.ceil(pz(r.z1)));
+  // zonas planas: se pintan directamente; los rasgos (carriles, lomos…) se
+  // muestrean punto a punto sólo dentro de su rectángulo
+  const toPx = (r) => [Math.max(0, Math.floor(px(r.x0))), Math.min(SPLAT - 1, Math.ceil(px(r.x1))), Math.max(0, Math.floor(pz(r.z0))), Math.min(SPLAT - 1, Math.ceil(pz(r.z1)))];
+  const wx = (i) => (i / SPLAT) * 2 * HALF - HALF + HALF / SPLAT;
+  for (const z of map.zones) {
+    const [i0, i1, j0, j1] = toPx(z);
     for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) {
-        const x = (i / SPLAT) * 2 * HALF - HALF + (HALF / SPLAT);
-        const z = (j / SPLAT) * 2 * HALF - HALF + (HALF / SPLAT);
-        set(i, j, terrain.surfaceAt(x, z));
-      }
+      for (let i = i0; i <= i1; i++) if (!z.inside || z.inside(wx(i), wx(j))) set(i, j, z.surface);
+  }
+  for (const f of map.features) {
+    if (f.s === undefined) continue;
+    const [i0, i1, j0, j1] = toPx(f);
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) set(i, j, terrain.surfaceAt(wx(i), wx(j)));
   }
   // sólidos (rampas de concreto)
   for (const s of terrain.solids) {
@@ -193,8 +196,8 @@ export class WorldVisual {
       const [ci, cj] = key.split(',').map(Number);
       const d = 0.1;
       let curv = 0, amp = 0;
-      for (let z = cj * CELL + d; z < (cj + 1) * CELL; z += 0.2)
-        for (let x = ci * CELL + d; x < (ci + 1) * CELL; x += 0.2) {
+      for (let z = cj * CELL + d; z < (cj + 1) * CELL; z += 0.37)
+        for (let x = ci * CELL + d; x < (ci + 1) * CELL; x += 0.37) {
           const h = T.groundHeight(x, z);
           amp = Math.max(amp, Math.abs(h));
           const cx = Math.abs(T.groundHeight(x + d, z) - 2 * h + T.groundHeight(x - d, z));

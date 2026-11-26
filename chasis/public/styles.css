@@ -114,3 +114,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   #touch .tr { right: 12px; bottom: 130px; }
   #telemetry { width: 230px; }
 }
+
+/* con controles táctiles: el tablero sube al centro y los pedales van a la derecha */
+body.touch-mode #dash { right: auto; bottom: auto; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%) scale(0.82); transform-origin: top center; }
+body.touch-mode #touch .tr { right: max(16px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); }
+body.touch-mode #toast { top: 130px; }
+body.touch-mode #telemetry { bottom: auto; top: 70px; }
+@media (max-width: 760px) {
+  body.touch-mode #dash { transform: translateX(-50%) scale(0.68); }
+  body.touch-mode #car-name { display: none; }
+}
