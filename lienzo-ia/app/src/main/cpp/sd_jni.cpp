@@ -152,7 +152,12 @@ private:
             if (std::this_thread::get_id() == l->thread_) {
                 env = l->env_;
             } else if (g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-                if (g_vm->AttachCurrentThread(&env, nullptr) == JNI_OK) {
+#ifdef __ANDROID__
+                const jint rc = g_vm->AttachCurrentThread(&env, nullptr);
+#else
+                const jint rc = g_vm->AttachCurrentThread(reinterpret_cast<void**>(&env), nullptr);
+#endif
+                if (rc == JNI_OK) {
                     attached = true;
                 } else {
                     env = nullptr;

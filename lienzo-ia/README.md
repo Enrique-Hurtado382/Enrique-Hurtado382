@@ -31,7 +31,7 @@ Es una app independiente: no comparte nada con las demás apps de este repositor
   **reutilizar ajustes**.
 - **Guardar en la galería** (Imágenes › Lienzo IA) y **compartir**.
 - **Mejorar resolución ×2 o ×4** con **Real-ESRGAN x4plus**, también en el teléfono.
-- **Editor de texto** sobre la imagen: 16 fuentes incluidas, tamaño, color (paleta + cualquier tono),
+- **Editor de texto** sobre la imagen: 16 fuentes (14 incluidas en la app + 2 del sistema), tamaño, color (paleta + cualquier tono),
   opacidad, borde (grosor y color), sombra (difuminado, distancia y color), rotación, varios textos a la vez.
   Se mueve con el dedo, se escala con dos dedos (pellizco) y se gira con dos dedos. La imagen final se guarda con
   el texto a resolución completa (en el historial y en la galería).
@@ -69,8 +69,14 @@ aceleran mucho el modelo cuantizado Q8_0.
 
 **GPU / NPU**: la NPU de MediaTek no es accesible para apps normales (NNAPI está obsoleto y NeuroPilot no es
 público), y el backend OpenCL de ggml solo soporta GPU Adreno (Qualcomm) e Intel. Para la GPU Mali la única
-vía es **Vulkan**, que se ofrece como opción **experimental** en Ajustes (ver más abajo). Por defecto se usa la
-CPU, que es lo más estable.
+vía es **Vulkan**, que viene incluido como opción **experimental** (*Ajustes › Usar la GPU*):
+
+- Está **desactivado por defecto**: la CPU optimizada es lo más estable. El módulo Vulkan ni siquiera se carga
+  hasta que lo activas, así que un driver con fallos nunca puede impedir que la app arranque.
+- Al activarlo se comprueba la GPU. Si la app se cerrase mientras usa la GPU, al volver a abrirla **vuelve
+  sola a la CPU** y te avisa.
+- No se ha podido probar en un Mali real: compara el tiempo con la CPU (la app muestra cuánto tarda cada
+  imagen) y quédate con lo que vaya mejor en tu teléfono.
 
 Tiempos orientativos: dependen de la temperatura del teléfono. La app aprende cuánto tarda tu móvil y te lo
 muestra antes de generar. La primera imagen tarda un poco más porque carga el modelo.
@@ -98,8 +104,18 @@ cd lienzo-ia
 - `native/fetch-sources.sh` descarga stable-diffusion.cpp en la versión exacta probada (Gradle lo ejecuta solo).
 - **Firma**: crea `lienzo-ia/keystore.properties` (excluido de Git) con
   `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Sin él, se firma con la clave de depuración.
-- **GPU (Vulkan) experimental**: `./gradlew assembleRelease -Plienzo.vulkan=true` (ver `native/vulkan.md`).
-- `native/host-test/` contiene una prueba en PC de la capa nativa (generación, cancelación y mejora por mosaicos).
+- El backend **GPU (Vulkan)** se compila por defecto (el script descarga las cabeceras de Khronos y usa el
+  `glslc` del NDK). Para una versión solo CPU: `./gradlew assembleRelease -Plienzo.vulkan=false`.
+
+### Pruebas
+
+```bash
+./gradlew testDebugUnitTest   # Robolectric: dibuja cada pantalla y comprueba el editor de texto
+```
+
+`native/host-test/` prueba la capa nativa en un PC con el modelo real (ver su README): generación, cancelación
+desde otro hilo, segunda generación con el mismo contexto, mejora ×4 por mosaicos sin costuras y el puente JNI
+llamado desde la clase Kotlin real.
 
 ## Estructura
 

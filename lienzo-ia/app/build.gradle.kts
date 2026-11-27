@@ -15,8 +15,9 @@ val keystoreProps = Properties().apply {
 }
 val hasReleaseKey = keystoreProps.getProperty("storeFile") != null
 
-// GPU (Vulkan) experimental: ./gradlew assembleRelease -Plienzo.vulkan=true
-val vulkan = (project.findProperty("lienzo.vulkan") as String?)?.toBoolean() ?: false
+// Backend GPU (Vulkan) experimental: se incluye por defecto, pero solo se carga si el usuario
+// lo activa en Ajustes. Para una versión solo CPU: ./gradlew assembleRelease -Plienzo.vulkan=false
+val vulkan = (project.findProperty("lienzo.vulkan") as String?)?.toBoolean() ?: true
 
 android {
     namespace = "com.enriquehurtado.lienzoia"
