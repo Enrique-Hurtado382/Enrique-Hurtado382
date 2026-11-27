@@ -1,0 +1,19 @@
+# Gradle / Android Studio
+.gradle/
+build/
+app/build/
+app/.cxx/
+.idea/
+*.iml
+local.properties
+.kotlin/
+
+# Firma (no se sube nunca al repositorio)
+keystore.properties
+keystore/
+*.jks
+*.keystore
+
+# Fuentes nativas descargadas por native/fetch-sources.sh
+native/stable-diffusion.cpp/
+native/vulkan/
