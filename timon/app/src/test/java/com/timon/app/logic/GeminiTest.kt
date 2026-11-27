@@ -2,6 +2,7 @@ package com.timon.app.logic
 
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -64,6 +65,36 @@ class GeminiTest {
     @Test fun sinClaveNoLlamaAGemini() = runTest {
         val client = GeminiClient({ _, _, _ -> error("no debería llamar") }, { "" }, { "m" })
         assertEquals(GeminiResult.NoKey, client.generate("hola"))
+    }
+
+    @Test fun enviaCapturaYNivelDePensamiento() = runTest {
+        var body = ""
+        val client = GeminiClient(
+            transport = { _, _, b -> body = b; HttpResponse(200, """{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}""") },
+            apiKey = { "k" }, model = { "gemini-3.5-flash-lite" },
+        )
+        client.generate("mira", image = byteArrayOf(1, 2, 3), thinking = Thinking.HIGH)
+        assertTrue(body.contains("\"inlineData\":{\"mimeType\":\"image/jpeg\",\"data\":\"AQID\"}"))
+        assertTrue(body.contains("\"thinkingLevel\":\"high\""))
+        // La imagen va antes del texto.
+        assertTrue(body.indexOf("inlineData") < body.indexOf("\"text\":\"mira\""))
+    }
+
+    @Test fun nivelDePensamientoNoAdmitidoBajaALowYLuegoSeQuita() = runTest {
+        val bodies = mutableListOf<String>()
+        val client = GeminiClient(
+            transport = { _, _, body ->
+                bodies += body
+                when {
+                    body.contains("\"medium\"") || body.contains("\"low\"") -> HttpResponse(400, """{"error":{"code":400,"message":"Unsupported thinking level"}}""")
+                    else -> HttpResponse(200, """{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}""")
+                }
+            },
+            apiKey = { "k" }, model = { "gemini-3.5-flash-lite" },
+        )
+        assertEquals(GeminiResult.Ok("ok"), client.generate("hola", thinking = Thinking.MEDIUM))
+        assertEquals(3, bodies.size) // medium -> low -> sin thinkingConfig
+        assertFalse(bodies.last().contains("thinkingConfig"))
     }
 
     @Test fun reintentaSinThinkingConfigSiElModeloNoLoAcepta() = runTest {

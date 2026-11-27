@@ -71,6 +71,27 @@ object WebSearch {
         "all", "images", "news", "more", "tools", "sign in", "settings", "sponsored", "people also ask", "related searches",
     )
 
+    private val consentReject = listOf(
+        "rechazar todo", "rechazar todas", "rechazar", "reject all", "reject", "solo necesarias", "solo las necesarias",
+        "only necessary", "necessary only", "no aceptar", "denegar",
+    )
+    private val consentAccept = listOf(
+        "aceptar todo", "aceptar todas", "aceptar y cerrar", "aceptar", "acepto", "accept all", "accept", "i agree", "agree",
+        "de acuerdo", "entendido", "permitir todas", "ok", "got it",
+    )
+
+    /**
+     * ¿Es un botón de aviso de cookies o similar? Preferimos rechazar (mayor puntuación) y, si no hay,
+     * aceptar para poder leer la página. 0 = no es un botón de ese tipo.
+     */
+    fun consentScore(label: String): Int {
+        val n = Text.normalize(label)
+        if (n.isEmpty() || n.length > 30) return 0
+        if (consentReject.any { n == it }) return 3
+        if (consentAccept.any { n == it }) return if (n == "ok") 1 else 2
+        return 0
+    }
+
     fun looksLikeResultTitle(label: String): Boolean {
         val n = Text.normalize(label)
         if (n.length < 18 || n.length > 160) return false

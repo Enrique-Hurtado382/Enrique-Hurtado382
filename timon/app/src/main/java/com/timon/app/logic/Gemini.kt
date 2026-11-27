@@ -93,6 +93,14 @@ object GeminiErrors {
     fun parseDelay(s: String): Long? = s.trim().removeSuffix("s").toDoubleOrNull()?.let { (it * 1000).toLong() }
 }
 
+/** Cuánto "piensa" el modelo antes de responder. Más pensamiento = mejores planes, algo más lento. */
+enum class Thinking(val level: String, val budget25: Int) {
+    MINIMAL("minimal", 0),
+    LOW("low", 0),
+    MEDIUM("medium", 2048),
+    HIGH("high", 8192),
+}
+
 class GeminiClient(
     private val transport: HttpTransport,
     private val apiKey: () -> String?,
@@ -101,29 +109,55 @@ class GeminiClient(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Algunos modelos no aceptan thinkingConfig: si falla una vez, dejamos de mandarlo. */
-    @Volatile private var sendThinkingConfig = true
+    /**
+     * No todos los modelos aceptan todos los niveles de pensamiento. Si uno falla bajamos a "low"
+     * y, si tampoco, dejamos de mandar thinkingConfig.
+     */
+    private enum class ThinkingSupport { FULL, LOW_ONLY, OFF }
+    @Volatile private var thinkingSupport = ThinkingSupport.FULL
 
-    fun buildBody(system: String?, prompt: String, jsonOutput: Boolean, thinking: Boolean): String = buildJsonObject {
+    fun buildBody(system: String?, prompt: String, jsonOutput: Boolean, thinking: Thinking?, image: ByteArray? = null): String = buildJsonObject {
         if (system != null) putJsonObject("systemInstruction") { putJsonArray("parts") { add(buildJsonObject { put("text", system) }) } }
         putJsonArray("contents") {
             add(buildJsonObject {
                 put("role", "user")
-                put("parts", buildJsonArray { add(buildJsonObject { put("text", prompt) }) })
+                put("parts", buildJsonArray {
+                    if (image != null) {
+                        add(buildJsonObject {
+                            putJsonObject("inlineData") {
+                                put("mimeType", "image/jpeg")
+                                put("data", java.util.Base64.getEncoder().encodeToString(image))
+                            }
+                        })
+                    }
+                    add(buildJsonObject { put("text", prompt) })
+                })
             })
         }
         putJsonObject("generationConfig") {
             put("temperature", 0.2)
-            put("maxOutputTokens", if (jsonOutput) 600 else 900)
+            // Incluye el margen para el "pensamiento" del modelo.
+            put("maxOutputTokens", if (jsonOutput) 4096 else 8192)
             if (jsonOutput) put("responseMimeType", "application/json")
-            if (thinking) putJsonObject("thinkingConfig") {
-                val m = model()
-                if (m.contains("2.5")) put("thinkingBudget", 0) else put("thinkingLevel", "low")
+            if (thinking != null) putJsonObject("thinkingConfig") {
+                if (model().contains("2.5")) put("thinkingBudget", thinking.budget25) else put("thinkingLevel", thinking.level)
             }
         }
     }.toString()
 
-    suspend fun generate(prompt: String, system: String? = null, jsonOutput: Boolean = false): GeminiResult {
+    private fun effectiveThinking(requested: Thinking): Thinking? = when (thinkingSupport) {
+        ThinkingSupport.FULL -> requested
+        ThinkingSupport.LOW_ONLY -> Thinking.LOW
+        ThinkingSupport.OFF -> null
+    }
+
+    suspend fun generate(
+        prompt: String,
+        system: String? = null,
+        jsonOutput: Boolean = false,
+        image: ByteArray? = null,
+        thinking: Thinking = Thinking.LOW,
+    ): GeminiResult {
         val key = apiKey()?.trim()
         if (key.isNullOrEmpty()) return GeminiResult.NoKey
         val url = "https://generativelanguage.googleapis.com/v1beta/models/${model().trim()}:generateContent"
@@ -132,20 +166,21 @@ class GeminiClient(
         var attempt = 0
         while (true) {
             attempt++
+            val level = effectiveThinking(thinking)
             val response = try {
-                val body = buildBody(system, prompt, jsonOutput, sendThinkingConfig)
+                val body = buildBody(system, prompt, jsonOutput, level, image)
                 withContext(Dispatchers.IO) { transport.post(url, headers, body) }
             } catch (e: java.io.IOException) {
                 if (attempt < 2) { delay(1500); continue }
                 return GeminiResult.Failure("Sin conexión con Gemini. Revisa tu internet.")
             }
             if (response.code == 200) return parseOk(response.body)
-            if (response.code == 400 && sendThinkingConfig && response.body.contains("thinking", ignoreCase = true)) {
-                sendThinkingConfig = false
+            if (response.code == 400 && level != null && response.body.contains("thinking", ignoreCase = true)) {
+                thinkingSupport = if (level != Thinking.LOW && thinkingSupport == ThinkingSupport.FULL) ThinkingSupport.LOW_ONLY else ThinkingSupport.OFF
                 continue
             }
             val result = GeminiErrors.classify(response.code, response.body, clock())
-            if (result is GeminiResult.Failure && response.code >= 500 && attempt < 2) { delay(2000); continue }
+            if (result is GeminiResult.Failure && response.code >= 500 && attempt < 3) { delay(2000L * attempt); continue }
             return result
         }
     }

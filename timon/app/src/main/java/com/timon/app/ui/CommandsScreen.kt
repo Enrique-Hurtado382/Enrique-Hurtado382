@@ -37,12 +37,14 @@ private val groups = listOf(
         ),
     ),
     CommandGroup(
-        "Con Gemini (necesitan tu clave)", "Timón lee la pantalla, decide qué tocar, deslizar o escribir, y repite paso a paso.",
+        "Con Gemini (necesitan tu clave)", "Timón ve la pantalla (texto y captura), hace un plan, anota lo que encuentra y repite paso a paso hasta terminar.",
         listOf(
-            "«mándale a Ana por WhatsApp que llego en 10 minutos»" to "Tarea de varios pasos en cualquier app",
+            "«mándale a Ana por WhatsApp que llego en 10 minutos»" to "Tarea de varios pasos en cualquier app (si hay dos Anas, te pregunta)",
+            "«compara el precio de unos audífonos en Mercado Libre y Amazon»" to "Abre varias apps, anota precios y te da el resultado en pantalla",
+            "«resume este chat» · «lee este artículo y dime lo importante»" to "Desliza hasta el final leyendo todo y te lo resume",
             "«pon una alarma a las 7»" to "Navega por la app del reloj",
-            "«¿qué dice este mensaje?»" to "Responde con lo que hay en pantalla",
-            "«investiga los beneficios del café»" to "Modo investigación: lee varias páginas y te da una conclusión",
+            "«¿qué dice este mensaje?»" to "Responde con lo que hay en pantalla (también mira las imágenes)",
+            "«investiga los beneficios del café»" to "Modo investigación: varias búsquedas, lee cada página completa y te da conclusión y puntos clave",
         ),
     ),
     CommandGroup(

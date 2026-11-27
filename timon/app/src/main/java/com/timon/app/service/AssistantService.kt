@@ -50,6 +50,9 @@ class AssistantService : AccessibilityService(), AgentHost, FloatingMenu.Listene
     override lateinit var actions: Actions
     override lateinit var guard: UnlockGuard
     override lateinit var speaker: Speaker
+    override lateinit var camera: ScreenCamera
+    override lateinit var scrollReader: ScrollReader
+    override val reports get() = app.reports
     private lateinit var voice: VoiceInput
     private lateinit var menu: FloatingMenu
     private lateinit var router: CommandRouter
@@ -66,8 +69,10 @@ class AssistantService : AccessibilityService(), AgentHost, FloatingMenu.Listene
         menu = FloatingMenu(this, this)
         actions = Actions(this, reader) { menu.passThrough(it) }
         guard = UnlockGuard(this, speaker, notifier) { mode, text -> status(mode, text) }
+        camera = ScreenCamera(this)
+        scrollReader = ScrollReader(reader, actions)
         val tasks = TaskRunner(this)
-        val research = ResearchRunner(this, app.reports) { id -> openReport(id) }
+        val research = ResearchRunner(this) { id -> openReport(id) }
         router = CommandRouter(this, tasks, research, gestures = { on -> setGestures(on) }, stopTask = { cancelTask(spoken = true) })
 
         settings.bubblePosition()?.let { (x, y) -> menu.setPosition(x, y) }
@@ -336,7 +341,7 @@ class AssistantService : AccessibilityService(), AgentHost, FloatingMenu.Listene
         menu.banner("✋ $message", 5000)
     }
 
-    private fun openReport(id: String) {
+    override fun openReport(id: String) {
         startActivity(
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

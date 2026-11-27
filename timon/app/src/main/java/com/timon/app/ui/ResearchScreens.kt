@@ -62,18 +62,20 @@ fun ResearchListScreen(reports: List<ResearchReport>, onOpen: (String) -> Unit) 
 
 @Composable
 fun ReportScreen(report: ResearchReport, onSpeak: () -> Unit, onOpenUrl: (String) -> Unit, onDelete: () -> Unit) {
+    val isTask = report.kind == "tarea"
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(report.topic, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT).format(Date(report.createdAt)),
+                DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT).format(Date(report.createdAt)) +
+                    if (!isTask) " · ${report.sources.count { it.read }} fuentes útiles" else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Conclusión", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(if (isTask) "Resultado" else "Conclusión", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(report.conclusion, style = MaterialTheme.typography.bodyLarge)
                     report.note?.let { Text("⚠️ $it", style = MaterialTheme.typography.bodySmall) }
                     Row {
@@ -86,7 +88,42 @@ fun ReportScreen(report: ResearchReport, onSpeak: () -> Unit, onOpenUrl: (String
                 }
             }
         }
-        item { SectionTitle("Fuentes revisadas (${report.sources.size})", Modifier.padding(top = 4.dp)) }
+        if (report.keyPoints.isNotEmpty()) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (isTask) "Lo que anoté" else "Puntos clave", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        report.keyPoints.forEach { p ->
+                            Row {
+                                Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
+                                Text(p, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        report.disagreements?.let { d ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Dónde no coinciden las fuentes", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(d, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        if (report.queries.size > 1) {
+            item {
+                Text(
+                    "Búsquedas: " + report.queries.joinToString(" · ") { "«$it»" },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (report.sources.isNotEmpty()) {
+            item { SectionTitle("Fuentes revisadas (${report.sources.size})", Modifier.padding(top = 4.dp)) }
+        }
         items(report.sources) { src ->
             Card(
                 onClick = { if (src.url.isNotBlank()) onOpenUrl(src.url) },
@@ -95,17 +132,24 @@ fun ReportScreen(report: ResearchReport, onSpeak: () -> Unit, onOpenUrl: (String
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(src.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    if (src.url.isNotBlank()) Text(WebSearch.host(src.url) ?: src.url, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    val meta = listOfNotNull(
+                        src.url.takeIf { it.isNotBlank() }?.let { WebSearch.host(it) ?: it },
+                        src.chars.takeIf { it > 0 }?.let { "${(it + 999) / 1000} mil caracteres leídos" },
+                    ).joinToString(" · ")
+                    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text(
                         src.summary, style = MaterialTheme.typography.bodyMedium,
                         color = if (src.read) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    src.points.take(5).forEach { p ->
+                        Text("– $p", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
         item {
             TextButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, null); Spacer(Modifier.width(6.dp)); Text("Borrar esta investigación")
+                Icon(Icons.Filled.Delete, null); Spacer(Modifier.width(6.dp)); Text("Borrar")
             }
         }
     }

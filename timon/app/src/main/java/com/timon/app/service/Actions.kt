@@ -87,6 +87,46 @@ class Actions(
         return dispatch(p, if (long) 260 else 320)
     }
 
+    /** Toca un punto dado en milésimas (0..1000) de la zona [frame] de la pantalla. */
+    suspend fun tapPoint(frame: com.timon.app.logic.Box, x: Int, y: Int): Boolean {
+        val px = frame.left + frame.width * x / 1000
+        val py = frame.top + frame.height * y / 1000
+        return tapAt(px, py)
+    }
+
+    /**
+     * Avanza una "pantalla" en una lista o página. Devuelve false si Android dice que ya no hay más.
+     * En páginas web usa el desplazamiento del navegador; si no responde, desliza el dedo.
+     */
+    suspend fun scrollForward(target: AccessibilityNodeInfo?, web: Boolean): Boolean {
+        val node = target?.takeIf { it.isScrollable }
+            ?: (if (web) reader.webRoot()?.let { scrollableIn(it) } else null)
+            ?: largestScrollable()
+        if (node != null) {
+            runCatching { node.refresh() }
+            if (node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
+            if (!web) return false
+        }
+        swipe(Direction.UP, long = true)
+        return true
+    }
+
+    private fun scrollableIn(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (root.isScrollable) return root
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0
+        fun walk(x: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 12) return
+            if (x.isScrollable) {
+                val r = Rect().also { x.getBoundsInScreen(it) }
+                if (r.width() * r.height() > bestArea) { best = x; bestArea = r.width() * r.height() }
+            }
+            for (i in 0 until x.childCount) x.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        walk(root, 0)
+        return best ?: root.parent?.takeIf { it.isScrollable }
+    }
+
     // ----- Nodos -----
 
     private fun center(n: AccessibilityNodeInfo): Pair<Int, Int> {

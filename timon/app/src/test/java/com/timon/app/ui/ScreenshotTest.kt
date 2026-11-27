@@ -69,7 +69,7 @@ class ScreenshotTest {
     }
 
     @Test fun ajustes() = shot("3-ajustes") {
-        SettingsScreen(settings, SettingsActions({ true }, {}, { "" }, {}, {}, {}, {}, {}, {}, {}, {}, {}), now = now)
+        SettingsScreen(settings, SettingsActions({ true }, {}, { "" }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}), now = now)
     }
 
     @Test fun comandos() = shot("4-comandos", dark = true) { CommandsScreen() }
@@ -80,10 +80,18 @@ class ScreenshotTest {
                 id = "1", topic = "beneficios del café", createdAt = now,
                 conclusion = "Las fuentes coinciden en que un consumo moderado de café, de tres a cuatro tazas al día, se asocia con menor riesgo de diabetes tipo 2 y de algunas enfermedades del hígado, gracias a sus antioxidantes. También mejora la concentración por la cafeína. Difieren en el efecto sobre la presión arterial, que puede subir en personas sensibles. En resumen: con moderación, el café es más beneficioso que perjudicial para la mayoría de adultos.",
                 sources = listOf(
-                    ResearchSource("Café y salud: lo que dice la ciencia", "https://www.ejemplo-salud.org/cafe", "Revisión de estudios que asocia 3–4 tazas diarias con menor mortalidad y menor riesgo de diabetes tipo 2."),
-                    ResearchSource("¿Cuánto café es demasiado?", "https://clinica.ejemplo.com/cafeina", "Recomienda no superar 400 mg de cafeína al día y advierte del efecto en el sueño y la presión arterial."),
-                    ResearchSource("Antioxidantes del café", "https://nutricion.ejemplo.mx/cafe", "Explica los polifenoles del café y su efecto antiinflamatorio en el hígado."),
+                    ResearchSource("Café y salud: lo que dice la ciencia", "https://www.ejemplo-salud.org/cafe", "Revisión de estudios que asocia 3–4 tazas diarias con menor mortalidad y menor riesgo de diabetes tipo 2.", points = listOf("Revisión de 201 estudios", "Hasta un 17 % menos de mortalidad"), chars = 18_400),
+                    ResearchSource("¿Cuánto café es demasiado?", "https://clinica.ejemplo.com/cafeina", "Recomienda no superar 400 mg de cafeína al día y advierte del efecto en el sueño y la presión arterial.", points = listOf("Límite: 400 mg de cafeína al día"), chars = 9_100),
+                    ResearchSource("Antioxidantes del café", "https://nutricion.ejemplo.mx/cafe", "Explica los polifenoles del café y su efecto antiinflamatorio en el hígado.", chars = 12_700),
                 ),
+                keyPoints = listOf(
+                    "3–4 tazas al día se asocian con menor riesgo de diabetes tipo 2.",
+                    "El límite seguro para adultos es de unos 400 mg de cafeína al día.",
+                    "Sus polifenoles tienen efecto antioxidante y protegen el hígado.",
+                    "Tomarlo tarde empeora el sueño.",
+                ),
+                disagreements = "Una fuente dice que sube la presión arterial; otra, que el efecto desaparece con el consumo habitual.",
+                queries = listOf("beneficios del café para la salud", "café presión arterial estudios"),
             ),
             {}, {}, {},
         )

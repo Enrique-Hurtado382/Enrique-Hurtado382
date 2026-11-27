@@ -10,8 +10,16 @@ import com.timon.app.logic.SearchHit
 import com.timon.app.logic.Text
 import com.timon.app.logic.UiElement
 
-/** Una captura de pantalla "en texto" y los nodos reales para poder actuar sobre ellos. */
-class Capture(val snapshot: ScreenSnapshot, val nodes: Map<Int, AccessibilityNodeInfo>)
+/**
+ * Una captura de pantalla "en texto" y los nodos reales para poder actuar sobre ellos.
+ * [windowId] y [frame] dicen qué ventana es la app activa (para hacerle una captura de imagen).
+ */
+class Capture(
+    val snapshot: ScreenSnapshot,
+    val nodes: Map<Int, AccessibilityNodeInfo>,
+    val windowId: Int? = null,
+    val frame: Box = Box(0, 0, snapshot.width, snapshot.height),
+)
 
 class ScreenReader(private val service: AccessibilityService, private val appLabel: (String?) -> String?) {
 
@@ -28,13 +36,16 @@ class ScreenReader(private val service: AccessibilityService, private val appLab
         }
     }
 
+    private fun activeWindow(windows: List<AccessibilityWindowInfo>): AccessibilityWindowInfo? =
+        windows.firstOrNull { it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            ?: windows.firstOrNull { it.isFocused && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+
     /** Raíces a leer: la ventana activa y los diálogos grandes del sistema (huella, bloqueo). */
     private fun roots(): List<AccessibilityNodeInfo> {
         val (_, h) = screenSize()
         val result = mutableListOf<AccessibilityNodeInfo>()
         val windows = runCatching { service.windows }.getOrNull().orEmpty()
-        val active = windows.firstOrNull { it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            ?: windows.firstOrNull { it.isFocused && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val active = activeWindow(windows)
         active?.root?.let { result += it }
         for (w in windows) {
             if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM) continue
@@ -106,7 +117,12 @@ class ScreenReader(private val service: AccessibilityService, private val appLab
         }
         rootList.forEach { visit(it, 0, false) }
 
-        return Capture(ScreenSnapshot(pkg, appLabel(pkg), w, h, elements), nodes)
+        val win = activeWindow(runCatching { service.windows }.getOrNull().orEmpty())
+        val frame = win?.let { Rect().also { r -> it.getBoundsInScreen(r) } }?.takeIf { it.width() > 0 && it.height() > 0 }
+        return Capture(
+            ScreenSnapshot(pkg, appLabel(pkg), w, h, elements), nodes, win?.id,
+            frame?.let { Box(it.left, it.top, it.right, it.bottom) } ?: Box(0, 0, w, h),
+        )
     }
 
     /** Texto de los descendientes (sin contraseñas), para etiquetar un botón sin texto propio. */
@@ -125,6 +141,21 @@ class ScreenReader(private val service: AccessibilityService, private val appLab
         }
         walk(n, 0)
         return sb.toString().takeIf { it.isNotBlank() }?.let { Text.truncate(it, max) }
+    }
+
+    /** Todo el texto visible ahora mismo (sin contraseñas), sin agrupar por botones. Para "leer_todo" en apps. */
+    fun visibleText(): String {
+        val seen = LinkedHashSet<String>()
+        fun walk(n: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 50 || !n.isVisibleToUser) return
+            if (!n.isPassword) {
+                val t = n.text?.toString()?.trim().orEmpty().ifEmpty { n.contentDescription?.toString()?.trim().orEmpty() }
+                if (t.length >= 2) seen += t
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        roots().take(1).forEach { walk(it, 0) }
+        return seen.joinToString("\n")
     }
 
     // ----- Lectura de páginas web (modo investigación) -----

@@ -67,6 +67,23 @@ class WebTest {
         val c = ResearchMath.fallbackConclusion("café", s)
         assertTrue(c.contains("El café tiene antioxidantes."))
         assertFalse(c.contains("Sin información"))
-        assertEquals(6, ResearchMath.requestsNeeded(5))
+        assertEquals(7, ResearchMath.requestsNeeded(5))
+    }
+
+    @Test fun botonesDeCookies() {
+        assertEquals(3, WebSearch.consentScore("Rechazar todo"))
+        assertEquals(2, WebSearch.consentScore("Aceptar todas"))
+        assertEquals(2, WebSearch.consentScore("ACEPTAR"))
+        assertEquals(0, WebSearch.consentScore("Aceptar los términos y condiciones del servicio de la tienda"))
+        assertEquals(0, WebSearch.consentScore("Comprar ahora"))
+    }
+
+    @Test fun mezclaResultadosDeVariasBusquedas() {
+        val a = listOf(SearchHit("a1", "https://a.com/1"), SearchHit("a2", "https://a2.com/2"))
+        val b = listOf(SearchHit("b1", "https://b.com/1"))
+        assertEquals(listOf("a1", "b1", "a2"), ResearchMath.interleave(listOf(a, b)).map { it.title })
+        assertEquals(1, ResearchMath.queryCount(2))
+        assertEquals(2, ResearchMath.queryCount(5))
+        assertEquals(3, ResearchMath.queryCount(10))
     }
 }

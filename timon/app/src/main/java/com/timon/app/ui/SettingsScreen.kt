@@ -62,6 +62,8 @@ class SettingsActions(
     val setModel: (String) -> Unit,
     val setPages: (Int) -> Unit,
     val setSteps: (Int) -> Unit,
+    val setFullPages: (Boolean) -> Unit,
+    val setScreenshots: (Boolean) -> Unit,
     val setLanguage: (String) -> Unit,
     val setSpeak: (Boolean) -> Unit,
     val setGestureMode: (GestureMode) -> Unit,
@@ -73,6 +75,17 @@ class SettingsActions(
 private fun SettingsCard(content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -148,16 +161,27 @@ fun SettingsScreen(s: AppSettings, actions: SettingsActions, now: Long = System.
                 valueRange = 1f..10f, steps = 8,
             )
             Text(
-                "Cada investigación gasta unas ${ResearchMath.requestsNeeded(s.researchPages)} peticiones de Gemini (una por página y la conclusión).",
+                "Cada investigación gasta unas ${ResearchMath.requestsNeeded(s.researchPages)} peticiones de Gemini (las búsquedas, una por página y la conclusión).",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ToggleRow(
+                "Leer las páginas completas",
+                "Desliza cada página hasta el final para no perderse nada. Tarda más, pero las conclusiones son mejores.",
+                s.readFullPages, actions.setFullPages,
             )
         }
 
         SectionTitle("Tareas de varios pasos")
         SettingsCard {
             Text("Pasos máximos por tarea: ${s.maxSteps}", style = MaterialTheme.typography.titleSmall)
-            Slider(value = s.maxSteps.toFloat(), onValueChange = { actions.setSteps(it.roundToInt()) }, valueRange = 5f..30f, steps = 24)
+            Slider(value = s.maxSteps.toFloat(), onValueChange = { actions.setSteps(it.roundToInt()) }, valueRange = 5f..50f, steps = 44)
             Text("Cada paso es una petición a Gemini. Si el teléfono se bloquea o una app pide PIN o huella, la tarea se pausa 2 minutos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ToggleRow(
+                "Que Gemini vea la pantalla",
+                "Envía también una captura con los botones numerados: entiende mejor imágenes, vídeos y apps difíciles. " +
+                    "Nunca se envía si hay un campo de contraseña o una petición de PIN o huella.",
+                s.screenshots, actions.setScreenshots,
+            )
         }
 
         SectionTitle("Voz")
@@ -208,11 +232,12 @@ fun SettingsScreen(s: AppSettings, actions: SettingsActions, now: Long = System.
                 "• Timón nunca guarda tus PIN ni contraseñas.\n" +
                     "• El contenido de los campos de contraseña no se envía a Gemini.\n" +
                     "• Si una tarea necesita desbloquear o identificarte, se pausa y te avisa; tú lo haces a mano.\n" +
-                    "• A Gemini solo se envía el texto de la pantalla durante una orden compleja o una investigación.",
+                    "• A Gemini solo se envía la pantalla (texto y, si lo permites, una captura) durante una orden compleja o una investigación.\n" +
+                    "• Nunca se envía una captura si hay un campo de contraseña o una petición de PIN o huella.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
         Spacer(Modifier.height(32.dp))
-        Text("Timón 1.0.1", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, fontWeight = FontWeight.Normal)
+        Text("Timón 1.1.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, fontWeight = FontWeight.Normal)
     }
 }

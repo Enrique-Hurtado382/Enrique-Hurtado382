@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
             route == "settings" -> "Ajustes"
             route == "commands" -> "Comandos de voz"
             route == "research" -> "Investigaciones"
-            route.startsWith("report") -> "Investigación"
+            route.startsWith("report") -> "Resultado"
             else -> ""
         }
 
@@ -225,6 +225,8 @@ class MainActivity : ComponentActivity() {
         setModel = { app.settings.setModel(it) },
         setPages = { app.settings.setResearchPages(it) },
         setSteps = { app.settings.setMaxSteps(it) },
+        setFullPages = { app.settings.setReadFullPages(it) },
+        setScreenshots = { app.settings.setScreenshots(it) },
         setLanguage = { app.settings.setLanguage(it) },
         setSpeak = { app.settings.setSpeak(it) },
         setGestureMode = { app.settings.setGestureMode(it) },

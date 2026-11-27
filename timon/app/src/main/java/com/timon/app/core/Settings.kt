@@ -22,7 +22,11 @@ data class AppSettings(
     val hasApiKey: Boolean = false,
     val model: String = SettingsStore.DEFAULT_MODEL,
     val researchPages: Int = 5,
-    val maxSteps: Int = 15,
+    /** Leer cada página completa deslizando hasta el final (más lento, más información). */
+    val readFullPages: Boolean = true,
+    val maxSteps: Int = 25,
+    /** Enviar a Gemini una captura de la pantalla (nunca si hay un campo de contraseña). */
+    val screenshots: Boolean = true,
     val speak: Boolean = true,
     val language: String = "es-MX",
     val gestureMode: GestureMode = GestureMode.BOTH,
@@ -53,7 +57,9 @@ class SettingsStore(context: Context) {
             hasApiKey = prefs.contains(KEY_API),
             model = prefs.getString("model", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL,
             researchPages = prefs.getInt("research_pages", 5),
-            maxSteps = prefs.getInt("max_steps", 15),
+            readFullPages = prefs.getBoolean("full_pages", true),
+            maxSteps = prefs.getInt("max_steps", 25),
+            screenshots = prefs.getBoolean("screenshots", true),
             speak = prefs.getBoolean("speak", true),
             language = prefs.getString("language", null) ?: defaultLanguage(),
             gestureMode = runCatching { GestureMode.valueOf(prefs.getString("gesture_mode", null) ?: "BOTH") }.getOrDefault(GestureMode.BOTH),
@@ -75,7 +81,9 @@ class SettingsStore(context: Context) {
 
     fun setModel(v: String) = edit { putString("model", v.trim()) }
     fun setResearchPages(v: Int) = edit { putInt("research_pages", v.coerceIn(1, 10)) }
-    fun setMaxSteps(v: Int) = edit { putInt("max_steps", v.coerceIn(5, 30)) }
+    fun setMaxSteps(v: Int) = edit { putInt("max_steps", v.coerceIn(5, 50)) }
+    fun setReadFullPages(v: Boolean) = edit { putBoolean("full_pages", v) }
+    fun setScreenshots(v: Boolean) = edit { putBoolean("screenshots", v) }
     fun setSpeak(v: Boolean) = edit { putBoolean("speak", v) }
     fun setLanguage(v: String) = edit { putString("language", v) }
     fun setGestureMode(v: GestureMode) = edit { putString("gesture_mode", v.name) }
