@@ -36,7 +36,7 @@ Asistente de voz para Android que **controla la pantalla** con un servicio de ac
 
 ## Instalar en el Poco X8 Pro
 
-1. Pasa el APK (`Timon-1.0.0.apk`, o el que generes con `./gradlew assembleRelease`) al teléfono y ábrelo. HyperOS te pedirá permitir instalar apps de origen desconocido desde el gestor de archivos o el navegador: acéptalo.
+1. Pasa el APK (`Timon-1.0.1.apk`, o el que generes con `./gradlew assembleRelease`) al teléfono y ábrelo. HyperOS te pedirá permitir instalar apps de origen desconocido desde el gestor de archivos o el navegador: acéptalo.
 2. Abre **Timón**. Se abre la **guía**: sigue los pasos en orden. Cada botón te lleva a la pantalla de ajustes correcta.
 3. **Accesibilidad**: Ajustes → Ajustes adicionales → Accesibilidad → Apps descargadas → Timón → activar.
    Si sale **«Ajuste restringido»** (pasa con las apps instaladas desde un APK): vuelve a Timón, pulsa **«Info de la app»**, toca **⋮** arriba a la derecha → **«Permitir ajustes restringidos»** y repite.
@@ -49,7 +49,7 @@ Asistente de voz para Android que **controla la pantalla** con un servicio de ac
 - `service/AssistantService.kt`: servicio de accesibilidad; une la burbuja, el reconocimiento de voz de Android (`SpeechRecognizer`), la voz (`TextToSpeech`) y las tareas.
 - `logic/`: lógica pura y probada sin Android: `CommandParser` (comandos por palabras clave), `AppMatcher` («tik tok» → TikTok), `Screen` (pantalla → texto, sin contraseñas, y detector de PIN/huella), `AgentProtocol` (instrucciones y acciones JSON para Gemini), `Gemini` (cliente + límites diarios y por minuto), `SwipeDetector` (gestos), `Web` (resultados de búsqueda y texto de páginas).
 - `service/Agent.kt`: bucle de tareas con Gemini · `service/UnlockGuard.kt`: pausa de desbloqueo · `service/ResearchRunner.kt`: modo investigación · `service/CommandRouter.kt`: comandos básicos.
-- `gestures/GestureService.kt`: CameraX + MediaPipe Gesture Recognizer (modelo incluido en `assets/`), servicio en primer plano de tipo cámara.
+- `gestures/GestureService.kt`: CameraX + MediaPipe Gesture Recognizer (modelo incluido en `assets/`), servicio en primer plano de tipo cámara. Corre en **su propio proceso** (`:gestos`): si la cámara o MediaPipe fallan, la burbuja y el asistente siguen funcionando (`GestureBridge` comunica ambos procesos).
 - Modelo por defecto: `gemini-3.5-flash-lite` (se puede cambiar en Ajustes si Google lo retira).
 
 ## Compilar
@@ -73,6 +73,10 @@ keyPassword=...
 ```
 
 > ⚠️ Antes de publicar en Google Play: Google revisa a fondo las apps que usan el servicio de accesibilidad para controlar otras apps; hay que rellenar su declaración de accesibilidad y explicar el uso. Para uso personal (instalando el APK) no hace falta.
+
+## Cambios
+
+- **1.0.1**: arreglado el cierre de toda la app al activar los gestos. La optimización del APK (R8) renombraba el registro interno de MediaPipe (Flogger), que lo busca por nombre, y MediaPipe fallaba al cargar. Además, la cámara de gestos ahora va en un proceso separado y los errores se muestran como aviso en lugar de cerrar la app.
 
 ## Limitaciones conocidas
 

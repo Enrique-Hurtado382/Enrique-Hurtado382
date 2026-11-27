@@ -149,7 +149,14 @@ class MainActivity : ComponentActivity() {
                         onSettings = { nav.navigate("settings") },
                         onCommands = { nav.navigate("commands") },
                         onResearch = { nav.navigate("research") },
-                        onGestures = { on -> if (on) GestureService.start(this@MainActivity, fromForeground = true) else GestureService.stop(this@MainActivity) },
+                        onGestures = { on ->
+                            when {
+                                !on -> GestureService.stop(this@MainActivity)
+                                Setup.runtimePermissionGranted(this@MainActivity, Manifest.permission.CAMERA) ->
+                                    GestureService.start(this@MainActivity, fromForeground = true)
+                                else -> nav.navigate("setup")
+                            }
+                        },
                         onBubble = { app.settings.setBubbleVisible(it) },
                     )
                 }

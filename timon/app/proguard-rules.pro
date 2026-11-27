@@ -9,6 +9,9 @@
 }
 
 # MediaPipe usa JNI y protobuf por reflexión: no se puede ofuscar.
+# Flogger (el registro interno de MediaPipe) busca su backend por nombre con Class.forName:
+# si R8 lo renombra, MediaPipe falla al cargar y antes cerraba la app.
+-keep class com.google.common.flogger.** { *; }
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.protobuf.** { *; }
 -dontwarn com.google.mediapipe.**

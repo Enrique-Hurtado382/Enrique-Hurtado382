@@ -213,6 +213,6 @@ fun SettingsScreen(s: AppSettings, actions: SettingsActions, now: Long = System.
             )
         }
         Spacer(Modifier.height(32.dp))
-        Text("Timón 1.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, fontWeight = FontWeight.Normal)
+        Text("Timón 1.0.1", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, fontWeight = FontWeight.Normal)
     }
 }

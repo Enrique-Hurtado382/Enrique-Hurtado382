@@ -76,7 +76,27 @@ class AssistantService : AccessibilityService(), AgentHost, FloatingMenu.Listene
         Assistant.service = this
         Assistant.connected.value = true
 
-        scope.launch { Assistant.gesturesActive.collectLatest { menu.setGestures(it) } }
+        scope.launch {
+            Assistant.gesturesActive.collectLatest { active ->
+                menu.setGestures(active)
+                // Vigilancia: si el proceso de la cámara se cerró por un error, lo decimos y apagamos el botón.
+                while (active) {
+                    delay(4000)
+                    if (!GestureService.isProcessAlive(this@AssistantService)) {
+                        Assistant.gesturesActive.value = false
+                        menu.banner("✋ La cámara de gestos se cerró por un error. Puedes volver a activarla con ✋.", 5000)
+                        break
+                    }
+                }
+            }
+        }
+        scope.launch {
+            var last = settings.current.gestureMode to settings.current.gestureSensitivity
+            settings.state.collect { s ->
+                val now = s.gestureMode to s.gestureSensitivity
+                if (now != last) { last = now; GestureService.updateSettings(this@AssistantService) }
+            }
+        }
         scope.launch {
             settings.state.collectLatest { s -> if (s.bubbleVisible) menu.show() else if (job?.isActive != true) menu.hide() }
         }

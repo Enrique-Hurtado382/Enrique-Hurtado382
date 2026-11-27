@@ -22,8 +22,8 @@ android {
         applicationId = "com.timon.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         // El Poco X8 Pro (y casi cualquier móvil actual) es arm64. armeabi-v7a cubre móviles antiguos.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

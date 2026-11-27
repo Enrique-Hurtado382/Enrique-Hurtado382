@@ -93,10 +93,12 @@
                 android:resource="@xml/accessibility_service" />
         </service>
 
+        <!-- En su propio proceso: si la cámara o MediaPipe fallan, la burbuja y el asistente siguen vivos -->
         <service
             android:name=".gestures.GestureService"
             android:exported="false"
-            android:foregroundServiceType="camera" />
+            android:foregroundServiceType="camera"
+            android:process=":gestos" />
 
         <receiver
             android:name=".core.ActionReceiver"
