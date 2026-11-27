@@ -84,7 +84,11 @@ int main(int argc, char** argv) {
         g.height          = std::atoi(argv[6]);
         g.prompt          = argv[7];
         g.negative_prompt = argv[8];
-        g.seed            = 42;
+        // Mismos valores por defecto que la app (Tuning.kt): VAE sin mosaicos salvo en modo ahorro.
+        g.seed            = std::getenv("LIENZO_SEED") ? std::atoll(std::getenv("LIENZO_SEED")) : 42;
+        g.vae_tiling      = std::getenv("LIENZO_VAE_TILING") != nullptr;
+        g.vae_tile_size   = 256;
+        g.vae_tile_overlap = 0.25f;
         PrintListener l;
         l.engine    = &engine;
         l.cancel_at = argc >= 10 ? std::atoi(argv[9]) : -1;
