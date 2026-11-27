@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Timón</string>
+    <string name="a11y_description">Timón es tu asistente de voz. Usa la accesibilidad para leer lo que hay en pantalla y tocar, deslizar o escribir por ti cuando se lo pides con la voz o con gestos de la mano. Nunca guarda tus PIN ni contraseñas, y no envía a Gemini el contenido de los campos de contraseña.</string>
+    <string name="a11y_summary">Asistente de voz: controla la pantalla cuando se lo pides</string>
+</resources>
