@@ -67,7 +67,9 @@ int main(int argc, char** argv) {
     if (argc < 2) return 2;
     std::string mode = argv[1];
     std::printf("devices:\n%s", init_backends("").c_str());
-    const int threads = static_cast<int>(std::thread::hardware_concurrency());
+    const int threads = std::getenv("LIENZO_THREADS") ? std::atoi(std::getenv("LIENZO_THREADS"))
+                                                      : static_cast<int>(std::thread::hardware_concurrency());
+    std::printf("threads: %d\n", threads);
     if (mode == "gen" && argc >= 9) {
         Engine engine;
         ContextOptions co;

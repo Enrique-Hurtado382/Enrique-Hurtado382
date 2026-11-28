@@ -27,8 +27,11 @@ public class JniDriver implements NativeListener {
 
     public static void main(String[] a) throws Exception {
         String model = a[0], esrgan = a[1], out = a[2];
-        String devices = SdNative.initBackends("", false);
+        String devices = SdNative.initBackends("", false, "");
         check(devices.startsWith("CPU"), "initBackends -> " + devices.trim());
+        check(SdNative.currentCpuVariant().length() > 0, "currentCpuVariant -> " + SdNative.currentCpuVariant());
+        check(SdNative.cpuVariants("/no/existe").isEmpty(), "cpuVariants sin directorio");
+        check(!SdNative.switchCpuVariant("/no/existe", "libggml-cpu-x.so"), "switchCpuVariant rechaza variantes inexistentes: " + SdNative.lastError());
         long h = SdNative.createEngine(model, 4, "CPU", true, true, true);
         check(h != 0, "createEngine " + SdNative.lastError());
 

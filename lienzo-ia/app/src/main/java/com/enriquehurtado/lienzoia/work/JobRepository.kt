@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.update
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class JobKind { DOWNLOAD, GENERATE, UPSCALE }
+enum class JobKind { DOWNLOAD, GENERATE, UPSCALE, BENCHMARK }
 
 data class GenerationRequest(
     val prompt: String,
@@ -34,6 +34,7 @@ sealed class Job(val kind: JobKind) {
     data object Download : Job(JobKind.DOWNLOAD)
     data class Generate(val request: GenerationRequest) : Job(JobKind.GENERATE)
     data class Upscale(val sourceId: String, val factor: Int) : Job(JobKind.UPSCALE)
+    data object Benchmark : Job(JobKind.BENCHMARK)
 }
 
 enum class JobPhase { IDLE, RUNNING, DONE, FAILED, CANCELLED }
@@ -67,6 +68,7 @@ object JobRepository {
 
     fun enqueue(context: Context, job: Job) {
         if (job is Job.Download && queue.any { it is Job.Download }) return
+        if (job is Job.Benchmark && queue.any { it is Job.Benchmark }) return
         queue.add(job)
         _state.update { it.copy(pending = queue.size) }
         val intent = Intent(context, WorkService::class.java)

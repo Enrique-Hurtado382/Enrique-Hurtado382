@@ -212,8 +212,23 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     return JNI_VERSION_1_6;
 }
 
-JNIEXPORT jstring JNICALL JNI_FN(initBackends)(JNIEnv* env, jclass, jstring lib_dir, jboolean gpu) {
-    return to_jstring(env, lienzo::init_backends(to_utf8(env, lib_dir), gpu));
+JNIEXPORT jstring JNICALL JNI_FN(initBackends)(JNIEnv* env, jclass, jstring lib_dir, jboolean gpu, jstring preferred_cpu) {
+    return to_jstring(env, lienzo::init_backends(to_utf8(env, lib_dir), gpu, to_utf8(env, preferred_cpu)));
+}
+
+JNIEXPORT jstring JNICALL JNI_FN(cpuVariants)(JNIEnv* env, jclass, jstring lib_dir) {
+    return to_jstring(env, lienzo::cpu_variants(to_utf8(env, lib_dir)));
+}
+
+JNIEXPORT jstring JNICALL JNI_FN(currentCpuVariant)(JNIEnv* env, jclass) {
+    return to_jstring(env, lienzo::current_cpu_variant());
+}
+
+JNIEXPORT jboolean JNICALL JNI_FN(switchCpuVariant)(JNIEnv* env, jclass, jstring lib_dir, jstring file) {
+    std::string error;
+    const bool ok = lienzo::switch_cpu_variant(to_utf8(env, lib_dir), to_utf8(env, file), &error);
+    if (!ok) set_error(error);
+    return ok;
 }
 
 JNIEXPORT jstring JNICALL JNI_FN(systemInfo)(JNIEnv* env, jclass) {

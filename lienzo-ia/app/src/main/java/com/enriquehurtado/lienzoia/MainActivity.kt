@@ -10,7 +10,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.enriquehurtado.lienzoia.ui.LienzoNavHost
+import com.enriquehurtado.lienzoia.work.JobRepository
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import com.enriquehurtado.lienzoia.ui.theme.LienzoTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -37,6 +45,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             LienzoTheme {
                 LienzoNavHost(openImage)
+            }
+        }
+        // Opción "Mantener la pantalla encendida mientras trabaja" (para móviles que pausan la app al bloquear).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(JobRepository.state, AppGraph.settings.flow) { job, s -> job.running && s.keepScreenOn }
+                    .distinctUntilChanged()
+                    .collect { on ->
+                        if (on) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
             }
         }
     }

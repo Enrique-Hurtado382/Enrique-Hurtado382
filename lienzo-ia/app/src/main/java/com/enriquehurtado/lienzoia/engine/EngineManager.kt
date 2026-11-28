@@ -36,7 +36,48 @@ class EngineManager(private val context: Context) {
     private var cancelRequested = false
 
     fun loadLibrary() {
-        SdNative.ensureLoaded(context.applicationInfo.nativeLibraryDir)
+        SdNative.ensureLoaded(context.applicationInfo.nativeLibraryDir, com.enriquehurtado.lienzoia.AppGraph.settings.current.cpuVariant)
+    }
+
+    data class CpuVariant(val file: String, val score: Int) {
+        /** Nombre legible, p. ej. "ARMv8.6 (NEON + i8mm)". */
+        val label: String
+            get() {
+                val arch = Regex("armv[0-9.]+").find(file)?.value?.replace("armv", "ARMv") ?: file
+                val extra = when {
+                    file.contains("armv9.2") -> "SVE + SME"
+                    file.contains("armv9") -> "SVE2 + i8mm"
+                    file.contains("armv8.6") -> "NEON + i8mm"
+                    file.contains("armv8.2_2") -> "NEON + dotprod + fp16"
+                    file.contains("armv8.2") -> "NEON + dotprod"
+                    else -> "NEON"
+                }
+                return "$arch ($extra)"
+            }
+    }
+
+    fun cpuVariants(): List<CpuVariant> {
+        loadLibrary()
+        return SdNative.cpuVariants(context.applicationInfo.nativeLibraryDir).lines().mapNotNull { line ->
+            val parts = line.split('\t')
+            if (parts.size == 2) parts[1].toIntOrNull()?.let { CpuVariant(parts[0], it) } else null
+        }
+    }
+
+    fun currentCpuVariant(): String {
+        loadLibrary()
+        return SdNative.currentCpuVariant()
+    }
+
+    /** Cambia la variante de CPU; libera antes el modelo (no puede haber contextos vivos). */
+    fun switchCpuVariant(file: String): Boolean = lock.withLock {
+        loadLibrary()
+        if (handle != 0L) {
+            SdNative.destroyEngine(handle)
+            handle = 0L
+            config = null
+        }
+        SdNative.switchCpuVariant(context.applicationInfo.nativeLibraryDir, file)
     }
 
     /** Devuelve true si hay una GPU Vulkan utilizable. Llamar con la protección contra cierres activa. */

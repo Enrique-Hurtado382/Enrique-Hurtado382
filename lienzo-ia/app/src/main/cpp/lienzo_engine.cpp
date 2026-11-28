@@ -147,15 +147,24 @@ void ensure_log_callback() {
 namespace {
 
 using score_fn_t = int (*)();
+std::mutex g_backend_mutex;
+std::string g_cpu_variant = "integrada";
+std::string g_cpu_variant_path;
+bool g_cpu_loaded = false;
+bool g_gpu_loaded = false;
 
-// Igual que ggml_backend_load_best("cpu"), pero sin tocar otros backends.
-void load_best_cpu_variant(const std::string& dir) {
+struct VariantInfo {
+    std::string file;
+    int score;
+};
+
+// Puntúa cada libggml-cpu-*.so según las instrucciones que soporta este procesador (0 = no soportada).
+std::vector<VariantInfo> scan_cpu_variants(const std::string& dir) {
+    std::vector<VariantInfo> out;
     DIR* d = opendir(dir.c_str());
     if (d == nullptr) {
-        return;
+        return out;
     }
-    std::string best;
-    int best_score = 0;
     while (dirent* e = readdir(d)) {
         const std::string name = e->d_name;
         if (name.rfind("libggml-cpu", 0) != 0 || name.size() < 3 || name.substr(name.size() - 3) != ".so") {
@@ -167,41 +176,108 @@ void load_best_cpu_variant(const std::string& dir) {
             continue;
         }
         auto score = reinterpret_cast<score_fn_t>(dlsym(h, "ggml_backend_score"));
-        const int s = score ? score() : 0;
-        push_log("I", "variante " + name + ": " + std::to_string(s));
-        if (s > best_score) {
-            best_score = s;
-            best       = path;
-        }
+        out.push_back({name, score ? score() : 0});
         dlclose(h);
     }
     closedir(d);
+    return out;
+}
+
+bool load_cpu_variant(const std::string& dir, const std::string& file) {
+    const std::string path = dir + "/" + file;
+    if (ggml_backend_load(path.c_str()) == nullptr) {
+        return false;
+    }
+    g_cpu_variant      = file;
+    g_cpu_variant_path = path;
+    push_log("I", "usando " + file);
+    return true;
+}
+
+// Igual que ggml_backend_load_best("cpu"), pero sin tocar otros backends y respetando una preferencia.
+void load_best_cpu_variant(const std::string& dir, const std::string& preferred) {
+    const auto variants = scan_cpu_variants(dir);
+    std::string best;
+    int best_score = 0;
+    for (const auto& v : variants) {
+        push_log("I", "variante " + v.file + ": " + std::to_string(v.score));
+        if (v.score > best_score) {
+            best_score = v.score;
+            best       = v.file;
+        }
+    }
+    if (!preferred.empty()) {
+        for (const auto& v : variants) {
+            if (v.file == preferred && v.score > 0 && load_cpu_variant(dir, preferred)) {
+                return;
+            }
+        }
+    }
     if (!best.empty()) {
-        push_log("I", "usando " + best.substr(best.find_last_of('/') + 1));
-        ggml_backend_load(best.c_str());
+        load_cpu_variant(dir, best);
     }
 }
 
 }  // namespace
 
-std::string init_backends(const std::string& dir, bool gpu) {
+std::string cpu_variants(const std::string& dir) {
+    std::string out;
+    for (const auto& v : scan_cpu_variants(dir)) {
+        out += v.file + "\t" + std::to_string(v.score) + "\n";
+    }
+    return out;
+}
+
+std::string current_cpu_variant() {
+    std::lock_guard<std::mutex> lock(g_backend_mutex);
+    return g_cpu_variant;
+}
+
+bool switch_cpu_variant(const std::string& dir, const std::string& file, std::string* error) {
+    std::lock_guard<std::mutex> lock(g_backend_mutex);
+    if (file == g_cpu_variant) {
+        return true;
+    }
+    bool supported = false;
+    for (const auto& v : scan_cpu_variants(dir)) {
+        supported = supported || (v.file == file && v.score > 0);
+    }
+    if (!supported) {
+        if (error) *error = "variante no soportada por este procesador: " + file;
+        return false;
+    }
+    // Se deja la variante anterior cargada en memoria (referencia extra) para que ningún puntero
+    // que alguien conserve hacia ella pueda quedar colgando al descargarla del registro.
+    if (!g_cpu_variant_path.empty()) {
+        dlopen(g_cpu_variant_path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    }
+    const std::string previous = g_cpu_variant;
+    if (ggml_backend_reg_t reg = ggml_backend_reg_by_name("CPU")) {
+        ggml_backend_unload(reg);
+    }
+    if (!load_cpu_variant(dir, file)) {
+        load_cpu_variant(dir, previous);
+        if (error) *error = "no se pudo cargar " + file;
+        return false;
+    }
+    return true;
+}
+
+std::string init_backends(const std::string& dir, bool gpu, const std::string& preferred_cpu) {
     ensure_log_callback();
-    static std::mutex mutex;
-    static bool cpu_loaded = false;
-    static bool gpu_loaded = false;
     {
-        std::lock_guard<std::mutex> lock(mutex);
-        if (!cpu_loaded) {
-            cpu_loaded = true;
+        std::lock_guard<std::mutex> lock(g_backend_mutex);
+        if (!g_cpu_loaded) {
+            g_cpu_loaded = true;
             if (!dir.empty()) {
-                load_best_cpu_variant(dir);
+                load_best_cpu_variant(dir, preferred_cpu);
             }
             if (ggml_backend_dev_count() == 0) {
                 ggml_backend_load_all_from_path(dir.empty() ? nullptr : dir.c_str());
             }
         }
-        if (gpu && !gpu_loaded && !dir.empty()) {
-            gpu_loaded             = true;
+        if (gpu && !g_gpu_loaded && !dir.empty()) {
+            g_gpu_loaded           = true;
             const std::string path = dir + "/libggml-vulkan.so";
             if (access(path.c_str(), R_OK) == 0) {
                 push_log("I", "cargando backend Vulkan");
@@ -218,8 +294,7 @@ std::string init_backends(const std::string& dir, bool gpu) {
 }
 
 std::string system_info() {
-    const char* info = sd_get_system_info();
-    std::string out  = info ? info : "";
+    std::string out = "Variante de CPU: " + g_cpu_variant;
     out += "\nstable-diffusion.cpp ";
     out += sd_version() ? sd_version() : "?";
     out += " (";

@@ -17,6 +17,7 @@ import com.enriquehurtado.lienzoia.BuildConfig
 import com.enriquehurtado.lienzoia.data.EntryKind
 import com.enriquehurtado.lienzoia.data.HistoryEntry
 import com.enriquehurtado.lienzoia.data.ModelCatalog
+import com.enriquehurtado.lienzoia.engine.CpuInfo
 import com.enriquehurtado.lienzoia.engine.EngineConfig
 import com.enriquehurtado.lienzoia.engine.EngineException
 import com.enriquehurtado.lienzoia.engine.NativeListener
@@ -103,6 +104,7 @@ class WorkService : Service() {
                         is Job.Download -> runDownload()
                         is Job.Generate -> runGenerate(job.request)
                         is Job.Upscale -> runUpscale(job.sourceId, job.factor)
+                        is Job.Benchmark -> runBenchmark()
                     }
                 } catch (t: Throwable) {
                     handleFailure(job, t)
@@ -158,10 +160,12 @@ class WorkService : Service() {
             (t is EngineException && t.status == SdNative.STATUS_CANCELLED) ||
             JobRepository.cancelRequested.get()
         if (cancelled) {
+            DiagLog.add("Cancelado (${job.kind})")
             publish(force = true) { it.copy(phase = JobPhase.CANCELLED, title = "Cancelado", detail = "", progress = null, etaSeconds = null) }
             return
         }
         Log.e(TAG, "Fallo en ${job.kind}", t)
+        DiagLog.add("ERROR en ${job.kind}: ${t.message ?: t.javaClass.simpleName}")
         val message = when {
             t is EngineException && t.status == SdNative.STATUS_OUT_OF_MEMORY ->
                 "No hubo memoria suficiente. Cierra otras apps, activa el modo ahorro de memoria en Ajustes o usa el formato cuadrado."
@@ -177,6 +181,7 @@ class WorkService : Service() {
             JobKind.DOWNLOAD -> "La descarga se detuvo"
             JobKind.GENERATE -> "No se pudo crear la imagen"
             JobKind.UPSCALE -> "No se pudo mejorar la imagen"
+            JobKind.BENCHMARK -> "La prueba de velocidad falló"
         }
         Notifications.result(this, title, message, null, null)
     }
@@ -279,9 +284,15 @@ class WorkService : Service() {
         val backend = backendFor(s.useGpu)
         val megapixels = r.width * r.height / 1_000_000f
         val listener = GenerationListener(r.steps, megapixels, backend)
+        val threads = CpuInfo.effectiveThreads(s.threads)
+        DiagLog.add(
+            "Generar ${r.width}x${r.height}, ${r.steps} pasos, $backend (${AppGraph.engine.currentCpuVariant()}), $threads hilos " +
+                "(ajuste: ${if (s.threads <= 0) "automático" else s.threads}, ${CpuInfo.describe()})",
+        )
+        DiagLog.add("Inicio: " + DiagLog.deviceState(this))
         var config = EngineConfig(
             modelPath = AppGraph.models.file(ModelCatalog.imageModel).absolutePath,
-            threads = s.threads,
+            threads = threads,
             backend = backend,
             batchedCfg = !s.memorySaver,
         )
@@ -301,6 +312,7 @@ class WorkService : Service() {
         }
         val duration = System.currentTimeMillis() - started
         listener.recordStats()
+        DiagLog.add("Imagen terminada en ${formatDuration(duration / 1000)} · " + DiagLog.deviceState(this))
 
         // 3) Guardar en el historial
         publish(force = true) { it.copy(title = "Guardando…", detail = "", progress = 1f, etaSeconds = null) }
@@ -372,6 +384,7 @@ class WorkService : Service() {
         private var decodeStart = 0L
         private var decodeEnd = 0L
         private var lastStep = 0
+        private var lastStepAt = 0L
         private var lastPreview = 0L
 
         private fun decodeEstimate(): Float =
@@ -382,6 +395,12 @@ class WorkService : Service() {
             if (samplingStart == 0L) samplingStart = now
             if (step <= lastStep && step != 0) return
             lastStep = step
+            var stepSeconds = 0f
+            if (step > 0) {
+                stepSeconds = (now - (if (lastStepAt > 0) lastStepAt else samplingStart)) / 1000f
+                DiagLog.add("paso $step/$steps: ${"%.1f".format(stepSeconds)} s · " + DiagLog.deviceState(this@WorkService))
+            }
+            lastStepAt = now
             val perStep = if (step > 0) (now - samplingStart) / 1000f / step else
                 AppGraph.settings.estimateSeconds("step", backend, megapixels)
             val eta = perStep?.let { ((steps - step) * it + decodeEstimate()).roundToLong() }
@@ -389,7 +408,7 @@ class WorkService : Service() {
             publish {
                 it.copy(
                     title = "Pintando…",
-                    detail = "Paso $step de $steps",
+                    detail = if (step > 0) "Paso $step de $steps · ${"%.1f".format(stepSeconds)} s/paso" else "Paso $step de $steps",
                     progress = 0.05f + 0.85f * step / steps,
                     etaSeconds = eta,
                 )
@@ -462,6 +481,108 @@ class WorkService : Service() {
         }
     }
 
+    // ---------------------------------------------------------------- prueba de velocidad
+
+    /**
+     * Genera una imagen pequeña con distintos números de hilos y se queda con el más rápido.
+     * Lo ideal varía según el teléfono, su temperatura y lo que deje usar el sistema.
+     */
+    private fun runBenchmark() {
+        begin(JobKind.BENCHMARK, "Prueba de velocidad")
+        AppGraph.engine.loadLibrary()
+        val cores = Runtime.getRuntime().availableProcessors()
+        val auto = CpuInfo.performanceCores()
+        val candidates = listOf(2, 3, 4, auto, 6, cores).filter { it in 1..cores }.distinct().sorted()
+        val modelPath = AppGraph.models.file(ModelCatalog.imageModel).absolutePath
+        val steps = 3
+        val size = 384
+        DiagLog.add("Prueba de velocidad con $candidates hilos · ${CpuInfo.describe()}")
+        DiagLog.add("Inicio: " + DiagLog.deviceState(this))
+        val results = ArrayList<Pair<Int, Float>>()
+        for ((i, n) in candidates.withIndex()) {
+            if (JobRepository.cancelRequested.get()) throw CancellationException()
+            publish(force = true) {
+                it.copy(
+                    title = "Prueba de velocidad",
+                    detail = "Probando con $n núcleos (${i + 1} de ${candidates.size})",
+                    progress = i.toFloat() / candidates.size,
+                    etaSeconds = null,
+                )
+            }
+            val perStep = measureStep(modelPath, n, size, steps)
+            results += n to perStep
+            DiagLog.add("  $n hilos: ${"%.2f".format(perStep)} s/paso a ${size}x$size · " + DiagLog.deviceState(this))
+        }
+        val valid = results.filter { !it.second.isNaN() }
+        val best = valid.minByOrNull { it.second } ?: error("No se pudo medir la velocidad")
+        AppGraph.settings.update { it.copy(threads = best.first) }
+        DiagLog.add("Mejor: ${best.first} hilos")
+        var summary = valid.joinToString("\n") { (n, t) ->
+            "$n núcleos: ${"%.1f".format(t)} s/paso" + if (n == best.first) "  ← el más rápido" else ""
+        }
+
+        // Segunda parte: ¿va más rápido la variante NEON + i8mm que la elegida automáticamente (SVE)?
+        val engine = AppGraph.engine
+        val variants = engine.cpuVariants().filter { it.score > 0 }
+        val current = engine.currentCpuVariant()
+        val currentInfo = variants.firstOrNull { it.file == current }
+        val alternative = variants.filter { it.file != current && !it.file.contains("armv9") }.maxByOrNull { it.score }
+        if (currentInfo != null && alternative != null && !JobRepository.cancelRequested.get()) {
+            publish(force = true) {
+                it.copy(detail = "Comparando el motor ${alternative.label} con ${currentInfo.label}…", progress = 0.9f)
+            }
+            var altTime = Float.NaN
+            if (engine.switchCpuVariant(alternative.file)) {
+                altTime = runCatching { measureStep(modelPath, best.first, size, steps) }.getOrDefault(Float.NaN)
+            }
+            DiagLog.add("  motor ${alternative.file}: ${"%.2f".format(altTime)} s/paso con ${best.first} hilos")
+            val keepAlternative = !altTime.isNaN() && altTime < best.second * 0.9f
+            if (keepAlternative) {
+                AppGraph.settings.update { it.copy(cpuVariant = alternative.file) }
+            } else {
+                engine.switchCpuVariant(current)
+            }
+            summary += "\n\nMotor ${currentInfo.label}: ${"%.1f".format(best.second)} s/paso" +
+                (if (!keepAlternative) "  ← el más rápido" else "") +
+                "\nMotor ${alternative.label}: " + (if (altTime.isNaN()) "no se pudo medir" else "${"%.1f".format(altTime)} s/paso") +
+                (if (keepAlternative) "  ← el más rápido" else "")
+            DiagLog.add("Motor elegido: ${engine.currentCpuVariant()}")
+        }
+        publish(force = true) {
+            it.copy(
+                phase = JobPhase.DONE,
+                title = "Prueba terminada: se usarán ${best.first} núcleos",
+                detail = summary + "\n(medido con imágenes pequeñas; una de 512×768 tarda unas 3–4 veces más por paso)",
+                progress = 1f,
+                etaSeconds = null,
+            )
+        }
+    }
+
+    /** Segundos por paso de una generación corta (se descarta el primer paso, de calentamiento). */
+    private fun measureStep(modelPath: String, threads: Int, size: Int, steps: Int): Float {
+        val times = LongArray(steps + 1)
+        val listener = object : NativeListener {
+            private fun mark(step: Int) {
+                if (step in 1..steps && times[step] == 0L) times[step] = System.currentTimeMillis()
+            }
+            override fun onStage(stage: String, completed: Long, total: Long) {
+                if (stage == "sampling") mark(completed.toInt())
+            }
+            override fun onStep(step: Int, steps: Int, seconds: Float) {
+                if (steps == times.size - 1) mark(step)
+            }
+            override fun onPreview(rgb: ByteArray, width: Int, height: Int, channels: Int) {}
+        }
+        AppGraph.engine.generate(
+            cfg = EngineConfig(modelPath = modelPath, threads = threads, backend = "CPU"),
+            prompt = "a photo of a cat", negative = "", width = size, height = size, steps = steps,
+            cfgScale = 6f, seed = 1, sampler = "euler", scheduler = "discrete",
+            vaeTiling = false, vaeTileSize = 256, vaeTileOverlap = 0.25f, preview = false, listener = listener,
+        )
+        return if (times[1] > 0 && times[steps] > times[1]) (times[steps] - times[1]) / 1000f / (steps - 1) else Float.NaN
+    }
+
     // ---------------------------------------------------------------- mejora de resolución
 
     private fun runUpscale(sourceId: String, factor: Int) {
@@ -475,6 +596,8 @@ class WorkService : Service() {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }) ?: error("No se pudo leer la imagen")
         val inputMp = input.width * input.height / 1_000_000f
+        val upscaleThreads = CpuInfo.effectiveThreads(s.threads)
+        DiagLog.add("Mejorar ×$factor ${input.width}x${input.height}, $upscaleThreads hilos · " + DiagLog.deviceState(this))
         val rgb = ImageUtils.bitmapToRgb(input)
         input.recycle()
         val started = System.currentTimeMillis()
@@ -497,7 +620,7 @@ class WorkService : Service() {
         }
         val modelPath = AppGraph.models.file(ModelCatalog.upscaler).absolutePath
         val (out, scale) = withGpuGuard(backend) {
-            AppGraph.engine.upscale(modelPath, s.threads, backend, rgb, s.upscaleTile, 16, listener)
+            AppGraph.engine.upscale(modelPath, upscaleThreads, backend, rgb, s.upscaleTile, 16, listener)
         }
         AppGraph.settings.recordSeconds("upscale", backend, inputMp, (System.currentTimeMillis() - started) / 1000f)
 

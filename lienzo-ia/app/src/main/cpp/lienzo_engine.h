@@ -63,7 +63,12 @@ struct GenOptions {
 // Carga desde `dir` la variante del backend de CPU más rápida que soporte el procesador.
 // El backend Vulkan (GPU) solo se carga si `gpu` es true: así un driver defectuoso nunca
 // puede impedir que la app arranque. Devuelve la lista "nombre\tdescripción\n".
-std::string init_backends(const std::string& dir, bool gpu = false);
+std::string init_backends(const std::string& dir, bool gpu = false, const std::string& preferred_cpu = "");
+// Variantes de CPU disponibles: "archivo\tpuntuación\n" (0 = no soportada por este procesador).
+std::string cpu_variants(const std::string& dir);
+std::string current_cpu_variant();
+// Cambia la variante de CPU en uso. No debe haber ningún Engine vivo.
+bool switch_cpu_variant(const std::string& dir, const std::string& file, std::string* error);
 std::string system_info();
 std::string recent_log();
 void clear_log();

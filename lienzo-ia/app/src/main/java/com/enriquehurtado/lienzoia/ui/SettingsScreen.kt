@@ -57,7 +57,12 @@ import com.enriquehurtado.lienzoia.AppGraph
 import com.enriquehurtado.lienzoia.BuildConfig
 import com.enriquehurtado.lienzoia.data.ModelCatalog
 import com.enriquehurtado.lienzoia.data.Prompts
+import com.enriquehurtado.lienzoia.engine.CpuInfo
 import com.enriquehurtado.lienzoia.engine.SdNative
+import com.enriquehurtado.lienzoia.work.DiagLog
+import com.enriquehurtado.lienzoia.work.Job
+import com.enriquehurtado.lienzoia.work.JobKind
+import com.enriquehurtado.lienzoia.work.JobPhase
 import com.enriquehurtado.lienzoia.work.JobRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,6 +72,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onRedownload: () -> Unit) {
+    val context = LocalContext.current
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     var confirmRedownload by remember { mutableStateOf(false) }
@@ -103,14 +109,30 @@ fun SettingsScreen(onRedownload: () -> Unit) {
             }
 
             SectionLabel("Rendimiento")
-            Text("Núcleos de CPU a usar: ${settings.threads} de $maxThreads")
-            Slider(
-                value = settings.threads.toFloat(),
-                onValueChange = { v -> AppGraph.settings.update { it.copy(threads = v.roundToInt().coerceIn(1, maxThreads)) } },
-                valueRange = 1f..maxThreads.toFloat(),
-                steps = (maxThreads - 2).coerceAtLeast(0),
+            val autoThreads = remember { CpuInfo.performanceCores() }
+            Text(
+                if (settings.threads <= 0) "Núcleos de CPU: automático ($autoThreads rápidos de $maxThreads)"
+                else "Núcleos de CPU: ${settings.threads} de $maxThreads",
             )
-            Hint("Por defecto se usan todos. Bájalo si quieres que el teléfono se caliente menos (irá más lento).")
+            Slider(
+                value = settings.threads.coerceAtLeast(0).toFloat(),
+                onValueChange = { v -> AppGraph.settings.update { it.copy(threads = v.roundToInt().coerceIn(0, maxThreads)) } },
+                valueRange = 0f..maxThreads.toFloat(),
+                steps = (maxThreads - 1).coerceAtLeast(0),
+            )
+            Hint(
+                "Todo a la izquierda = automático (recomendado): usa solo los núcleos rápidos. Usar todos suele ser " +
+                    "MUCHO más lento porque los hilos se esperan unos a otros. ${CpuInfo.describe()}.",
+            )
+            val job by JobRepository.state.collectAsStateWithLifecycle()
+            if (job.kind == JobKind.BENCHMARK && job.phase != JobPhase.IDLE) {
+                JobCard(job, onOpenResult = {}, onCancel = { JobRepository.cancelAll() }, onDismiss = { JobRepository.dismiss() })
+            } else {
+                OutlinedButton(onClick = { JobRepository.enqueue(context, Job.Benchmark) }, enabled = !job.running) {
+                    Text("Prueba de velocidad (elige los núcleos más rápidos)")
+                }
+                Hint("Tarda 1–3 minutos. Hazla con la pantalla encendida y sin otras apps abiertas.")
+            }
 
             SwitchRow(
                 title = "Usar la GPU (Vulkan) — experimental",
@@ -149,6 +171,12 @@ fun SettingsScreen(onRedownload: () -> Unit) {
                 subtitle = "Usa menos RAM (algo más lento). Actívalo si la app se cierra al generar.",
                 checked = settings.memorySaver,
                 onChange = { v -> AppGraph.settings.update { it.copy(memorySaver = v) } },
+            )
+            SwitchRow(
+                title = "Mantener la pantalla encendida mientras trabaja",
+                subtitle = "Solo con la app abierta. Úsalo si el teléfono pausa la generación al bloquear la pantalla.",
+                checked = settings.keepScreenOn,
+                onChange = { v -> AppGraph.settings.update { it.copy(keepScreenOn = v) } },
             )
             SwitchRow(
                 title = "Vista previa mientras pinta",
@@ -257,13 +285,25 @@ fun SettingsScreen(onRedownload: () -> Unit) {
         )
     }
     if (showLog) {
-        val log = remember { runCatching { SdNative.systemInfo() + "\n\n" + SdNative.recentLog() }.getOrDefault("Sin registro") }
+        val log = remember {
+            "Lienzo IA ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n" +
+                CpuInfo.describe() + " · permitidos ahora: " + CpuInfo.allowedCpuList() + "\n\n" +
+                "== App ==\n" + DiagLog.text().ifBlank { "(sin datos todavía)" } + "\n\n" +
+                "== Motor ==\n" + runCatching { SdNative.systemInfo() + "\n" + SdNative.recentLog() }.getOrDefault("(motor sin cargar)")
+        }
         AlertDialog(
             onDismissRequest = { showLog = false },
             confirmButton = { TextButton(onClick = { showLog = false }) { Text("Cerrar") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Registro Lienzo IA", log))
+                    android.widget.Toast.makeText(context, "Registro copiado: pégalo en el chat", android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text("Copiar") }
+            },
             title = { Text("Registro técnico") },
             text = {
-                Box(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
+                Box(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                     Text(log, fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 12.sp)
                 }
             },

@@ -5,7 +5,7 @@
 extern "C" {
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*);
 #define D(n) void Java_com_enriquehurtado_lienzoia_engine_SdNative_##n();
-D(initBackends) D(systemInfo) D(recentLog) D(lastError) D(createEngine) D(destroyEngine) D(cancel) D(generate) D(cancelUpscale) D(upscale)
+D(initBackends) D(cpuVariants) D(currentCpuVariant) D(switchCpuVariant) D(systemInfo) D(recentLog) D(lastError) D(createEngine) D(destroyEngine) D(cancel) D(generate) D(cancelUpscale) D(upscale)
 }
 #define F(n) reinterpret_cast<void*>(&Java_com_enriquehurtado_lienzoia_engine_SdNative_##n)
 int main(int argc, char** argv) {
@@ -21,7 +21,10 @@ int main(int argc, char** argv) {
     std::string gen = std::string("(JLjava/lang/String;Ljava/lang/String;IIIFJLjava/lang/String;Ljava/lang/String;IZIFZ") + L + "[I)[B";
     std::string up = std::string("(Ljava/lang/String;ILjava/lang/String;[BIIII") + L + "[I)[B";
     JNINativeMethod m[] = {
-        {(char*)"initBackends", (char*)"(Ljava/lang/String;Z)Ljava/lang/String;", F(initBackends)},
+        {(char*)"initBackends", (char*)"(Ljava/lang/String;ZLjava/lang/String;)Ljava/lang/String;", F(initBackends)},
+        {(char*)"cpuVariants", (char*)"(Ljava/lang/String;)Ljava/lang/String;", F(cpuVariants)},
+        {(char*)"currentCpuVariant", (char*)"()Ljava/lang/String;", F(currentCpuVariant)},
+        {(char*)"switchCpuVariant", (char*)"(Ljava/lang/String;Ljava/lang/String;)Z", F(switchCpuVariant)},
         {(char*)"systemInfo", (char*)"()Ljava/lang/String;", F(systemInfo)},
         {(char*)"recentLog", (char*)"()Ljava/lang/String;", F(recentLog)},
         {(char*)"lastError", (char*)"()Ljava/lang/String;", F(lastError)},
@@ -32,7 +35,7 @@ int main(int argc, char** argv) {
         {(char*)"cancelUpscale", (char*)"()V", F(cancelUpscale)},
         {(char*)"upscale", (char*)up.c_str(), F(upscale)},
     };
-    if (env->RegisterNatives(sd, m, 10) != 0) { env->ExceptionDescribe(); std::puts("RegisterNatives falló"); return 1; }
+    if (env->RegisterNatives(sd, m, sizeof(m) / sizeof(m[0])) != 0) { env->ExceptionDescribe(); std::puts("RegisterNatives falló"); return 1; }
     jclass drv = env->FindClass("JniDriver");
     jmethodID mainId = env->GetStaticMethodID(drv, "main", "([Ljava/lang/String;)V");
     jobjectArray a = env->NewObjectArray(argc - 2, env->FindClass("java/lang/String"), nullptr);

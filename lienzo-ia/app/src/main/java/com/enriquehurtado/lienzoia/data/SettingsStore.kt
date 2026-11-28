@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class AppSettings(
-    val threads: Int,
+    /** 0 = automático (solo núcleos rápidos). */
+    val threads: Int = 0,
     val useGpu: Boolean = false,
     val memorySaver: Boolean = false,
     val translate: Boolean = true,
@@ -20,20 +21,31 @@ data class AppSettings(
     val style: Style = Style.NONE,
     val upscaleTile: Int = 128,
     val previewEnabled: Boolean = true,
+    val keepScreenOn: Boolean = false,
+    /** Variante del motor de CPU elegida por la prueba de velocidad ("" = automática). */
+    val cpuVariant: String = "",
     val setupDone: Boolean = false,
 )
 
 /** Ajustes persistentes + estadísticas de tiempo para estimar cuánto tardará cada imagen. */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("lienzo", Context.MODE_PRIVATE)
-    val defaultThreads: Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
+
+    init {
+        // 1.0 guardaba por defecto todos los núcleos; desde 1.1 el valor por defecto es "automático".
+        if (prefs.getInt("settingsVersion", 1) < 2) {
+            val oldDefault = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
+            if (prefs.getInt("threads", oldDefault) == oldDefault) prefs.edit().putInt("threads", 0).apply()
+            prefs.edit().putInt("settingsVersion", 2).apply()
+        }
+    }
 
     private val _flow = MutableStateFlow(read())
     val flow: StateFlow<AppSettings> = _flow.asStateFlow()
     val current: AppSettings get() = _flow.value
 
     private fun read() = AppSettings(
-        threads = prefs.getInt("threads", defaultThreads),
+        threads = prefs.getInt("threads", 0),
         useGpu = prefs.getBoolean("useGpu", false),
         memorySaver = prefs.getBoolean("memorySaver", false),
         translate = prefs.getBoolean("translate", true),
@@ -47,6 +59,8 @@ class SettingsStore(context: Context) {
         style = runCatching { Style.valueOf(prefs.getString("style", null) ?: "") }.getOrDefault(Style.NONE),
         upscaleTile = prefs.getInt("upscaleTile", 128),
         previewEnabled = prefs.getBoolean("previewEnabled", true),
+        keepScreenOn = prefs.getBoolean("keepScreenOn", false),
+        cpuVariant = prefs.getString("cpuVariant", null) ?: "",
         setupDone = prefs.getBoolean("setupDone", false),
     )
 
@@ -68,6 +82,8 @@ class SettingsStore(context: Context) {
             .putString("style", s.style.name)
             .putInt("upscaleTile", s.upscaleTile)
             .putBoolean("previewEnabled", s.previewEnabled)
+            .putBoolean("keepScreenOn", s.keepScreenOn)
+            .putString("cpuVariant", s.cpuVariant)
             .putBoolean("setupDone", s.setupDone)
             .apply()
         _flow.value = s

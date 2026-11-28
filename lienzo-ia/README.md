@@ -38,7 +38,7 @@ Es una app independiente: no comparte nada con las demás apps de este repositor
 
 ## Instalar
 
-1. Copia `LienzoIA-1.0.apk` al teléfono y ábrelo (acepta «instalar apps de origen desconocido» si lo pide).
+1. Copia `LienzoIA-1.1.apk` al teléfono y ábrelo (acepta «instalar apps de origen desconocido» si lo pide).
 2. Abre la app con Wi-Fi: empezará a descargar los modelos sola. Puedes bloquear la pantalla mientras tanto.
 3. Acepta las notificaciones (para ver el progreso con la pantalla bloqueada).
 4. **Importante en Xiaomi/POCO (HyperOS)**: en *Ajustes › Apps › Lienzo IA* pon **Ahorro de batería: Sin
@@ -61,6 +61,15 @@ El objetivo es que **nunca se cierre por falta de memoria** en un teléfono de 8
 | **Modo ahorro de memoria** (Ajustes) | VAE por mosaicos de 256 px (~180 MB) y sin CFG por lotes. Se activa solo si una generación falla por memoria. |
 | Upscaler por **mosaicos de 128 px** con mezcla suave | ~500 MB como máximo, sin costuras visibles, cancelable entre mosaicos. |
 | Liberar el modelo al salir | Si la app pasa a segundo plano sin trabajo pendiente, suelta el modelo (recargarlo tarda segundos). |
+
+**Núcleos**: por defecto (*automático*) se usan solo los núcleos rápidos y nunca más de los que el sistema
+deja usar en ese momento. Usar los 8 núcleos puede ser **muchísimo más lento**: el motor sincroniza todos sus
+hilos tras cada operación (miles por paso) y basta con que uno caiga en un núcleo lento o que el sistema le
+quite núcleos a la app (p. ej. al bloquear la pantalla) para que todos esperen. En *Ajustes* hay una
+**Prueba de velocidad** que mide 2, 3, 4, 6 y 8 núcleos en tu teléfono, compara además el motor ARMv9 (SVE2)
+con el ARMv8.6 (NEON + i8mm) y aplica lo más rápido, y el
+*registro técnico* (con botón **Copiar**) apunta lo que tarda cada paso junto con el estado de la pantalla,
+los núcleos permitidos, la temperatura y la RAM libre.
 
 **CPU optimizada para tu procesador**: el motor se compila en 7 variantes (ARMv8.0, v8.2 + dotprod,
 v8.6 + i8mm, v9 + SVE2, v9.2 + SME…) y al arrancar se carga la más rápida que soporte el chip. En el
@@ -87,8 +96,9 @@ muestra antes de generar. La primera imagen tarda un poco más porque carga el m
   Puedes poner varias en cola.
 - **Imagen**: guardar en la galería, compartir, *Mejorar ×2 / ×4*, *Añadir texto*, *Reutilizar ajustes*.
 - **Historial**: todas tus imágenes con sus datos (texto original, traducción, semilla, pasos, tiempo…).
-- **Ajustes**: núcleos de CPU, GPU experimental, modo ahorro de memoria, vista previa, tamaño de bloques del
-  upscaler, traducción, texto negativo por defecto, batería, almacenamiento y registro técnico.
+- **Ajustes**: núcleos de CPU (automático por defecto) y prueba de velocidad, GPU experimental, modo ahorro de
+  memoria, mantener la pantalla encendida mientras trabaja, vista previa, tamaño de bloques del upscaler,
+  traducción, texto negativo por defecto, batería, almacenamiento y registro técnico.
 
 ## Compilar
 

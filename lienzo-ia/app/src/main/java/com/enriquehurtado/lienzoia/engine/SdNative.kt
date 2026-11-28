@@ -26,10 +26,10 @@ object SdNative {
 
     /** Carga la biblioteca y elige la variante de CPU más rápida para este procesador. */
     @Synchronized
-    fun ensureLoaded(nativeLibDir: String) {
+    fun ensureLoaded(nativeLibDir: String, preferredCpuVariant: String = "") {
         if (loaded) return
         System.loadLibrary("lienzo")
-        devices = initBackends(nativeLibDir, false)
+        devices = initBackends(nativeLibDir, false, preferredCpuVariant)
         loaded = true
     }
 
@@ -38,13 +38,18 @@ object SdNative {
     fun ensureGpuLoaded(nativeLibDir: String) {
         ensureLoaded(nativeLibDir)
         if (gpuLoaded) return
-        devices = initBackends(nativeLibDir, true)
+        devices = initBackends(nativeLibDir, true, "")
         gpuLoaded = true
     }
 
     fun hasVulkanDevice(): Boolean = devices.lineSequence().any { it.startsWith("Vulkan", ignoreCase = true) }
 
-    @JvmStatic external fun initBackends(libDir: String, gpu: Boolean): String
+    @JvmStatic external fun initBackends(libDir: String, gpu: Boolean, preferredCpuVariant: String): String
+
+    /** "archivo\tpuntuación" por línea; puntuación 0 = no soportada por este procesador. */
+    @JvmStatic external fun cpuVariants(libDir: String): String
+    @JvmStatic external fun currentCpuVariant(): String
+    @JvmStatic external fun switchCpuVariant(libDir: String, file: String): Boolean
     @JvmStatic external fun systemInfo(): String
     @JvmStatic external fun recentLog(): String
     @JvmStatic external fun lastError(): String
