@@ -59,7 +59,14 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('#view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+} catch (err) {
+  $('#load-text').textContent = 'Este navegador no puede mostrar gráficos 3D (WebGL desactivado). Prueba con Chrome, Edge o Firefox actualizados y la aceleración por hardware activada.';
+  $('.progress')?.remove();
+  throw err;
+}
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
@@ -112,7 +119,8 @@ let kit = null;
 let clips = null;
 
 async function loadAssets() {
-  const glb = (n) => gltfLoader.loadAsync(`models/${n}.glb`);
+  // a host page may serve the models from elsewhere (window.PR_MODELS = { name: url })
+  const glb = (n) => gltfLoader.loadAsync(window.PR_MODELS?.[n] ?? `models/${n}.glb`);
   const [male, female, hairLong, hairBuns, anims] = await Promise.all([glb('male'), glb('female'), glb('hair-long'), glb('hair-buns'), glb('anims')]);
   kit = new BodyKit({ male, female, hairLong, hairBuns });
   clips = anims.animations;
