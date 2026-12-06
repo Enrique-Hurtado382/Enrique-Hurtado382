@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#070707" />
+    <title>Pasillo Rojo</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="grain"></div>
+
+    <div id="touch-layer">
+      <div id="stick"><div id="stick-knob"></div></div>
+    </div>
+
+    <!-- ============================================================ HUD -->
+    <div id="hud" hidden>
+      <div id="vignette"></div>
+      <div id="damage"></div>
+      <div id="scope"><div class="lens"></div></div>
+
+      <div class="hud-tl">
+        <div class="stat">
+          <span class="ico">✚</span>
+          <div class="track"><div id="bar-hp" class="fill hp"></div></div>
+          <b id="num-hp">100</b>
+        </div>
+        <div class="stat" id="armor-row">
+          <span class="ico">◈</span>
+          <div class="track"><div id="bar-armor" class="fill armor"></div></div>
+          <b id="num-armor">0</b>
+        </div>
+        <div class="meds"><span>BOTIQUINES</span><b id="num-meds">0</b></div>
+      </div>
+
+      <div class="hud-top">
+        <div id="objective"></div>
+        <div id="boss" hidden><span id="boss-name">EL COLOSO</span><div class="track"><div id="bar-boss" class="fill boss"></div></div></div>
+      </div>
+
+      <div class="hud-tr">
+        <div class="cash"><b id="money">0</b><span>$</span></div>
+        <div class="kills">☠ <b id="kills">0</b></div>
+        <button class="hbtn" id="btn-cam" aria-label="Cambiar cámara">2D</button>
+        <button class="hbtn" id="btn-pause" aria-label="Pausa">❚❚</button>
+      </div>
+
+      <div id="feed"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="prompt" hidden></div>
+      <div id="lockhint" hidden>Haz clic para controlar la cámara</div>
+
+      <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><span class="dot"></span></div>
+      <div id="reticle"><i></i></div>
+      <div id="hitmark"><i></i><i></i><i></i><i></i></div>
+
+      <div class="hud-br">
+        <div id="slots"></div>
+        <div class="weapon">
+          <img id="w-icon" alt="" />
+          <div>
+            <div id="w-name">Pistola P9</div>
+            <div class="ammo"><b id="ammo-mag">15</b><span id="ammo-res">/ 90</span></div>
+          </div>
+        </div>
+        <div id="reload-bar"><div></div></div>
+      </div>
+
+      <!-- touch buttons -->
+      <div class="touch-ui">
+        <button class="tb fire" data-btn="fire" aria-label="Disparar"><span>FUEGO</span></button>
+        <button class="tb aim" data-btn="aim" aria-label="Apuntar"><span>APUNTAR</span></button>
+        <button class="tb reload" data-btn="reload" aria-label="Recargar">⟳</button>
+        <button class="tb swap" data-btn="last" aria-label="Cambiar arma">⇄</button>
+        <button class="tb shove" data-btn="shove" aria-label="Empujar">✋</button>
+        <button class="tb use" data-btn="use" id="tb-use" aria-label="Usar">USAR</button>
+        <button class="tb sprint" data-btn="sprint" aria-label="Correr">»</button>
+        <button class="tb heal" data-btn="heal" aria-label="Botiquín">✚</button>
+        <button class="tb light" data-btn="light" aria-label="Linterna">☼</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ SCREENS -->
+    <section id="loading" class="screen">
+      <h1 class="logo">PASILLO <span>ROJO</span></h1>
+      <div class="progress"><div id="load-bar"></div></div>
+      <p id="load-text">Cargando…</p>
+    </section>
+
+    <section id="title" class="screen side" hidden>
+      <div class="panel">
+        <h1 class="logo">PASILLO <span>ROJO</span></h1>
+        <p class="sub">Sobrevive a los pasillos. No mires atrás.</p>
+        <button class="btn primary" data-action="levels">JUGAR</button>
+        <button class="btn" data-action="shop">ARSENAL</button>
+        <button class="btn" data-action="character">PERSONAJE</button>
+        <button class="btn" data-action="settings">AJUSTES</button>
+        <div class="money-line">Dinero: <b class="money-val">0</b> $</div>
+        <p class="hint desktop-only">WASD mover · Ratón apuntar · Clic disparar · Clic derecho apuntar · R recargar · E puertas · F empujar · Shift correr · 1-4 armas · C cámara 2D/3D · H botiquín · L linterna</p>
+        <p class="hint touch-only">Joystick a la izquierda · Arrastra a la derecha para mirar · En 2D toca donde quieras disparar · Botón 2D/3D arriba</p>
+      </div>
+    </section>
+
+    <section id="levels" class="screen dim" hidden>
+      <div class="panel wide">
+        <div class="panel-head"><h2>NIVELES</h2><button class="btn small" data-action="back">VOLVER</button></div>
+        <div id="level-list" class="cards"></div>
+      </div>
+    </section>
+
+    <section id="brief" class="screen dim" hidden>
+      <div class="panel">
+        <p class="kicker" id="brief-sub"></p>
+        <h2 id="brief-name"></h2>
+        <p id="brief-text"></p>
+        <p class="objective-line" id="brief-obj"></p>
+        <div class="field"><span>Cámara</span><div class="chips" id="brief-cam"></div></div>
+        <button class="btn primary" data-action="go">EMPEZAR</button>
+        <button class="btn" data-action="shop-from-brief">ARSENAL</button>
+        <button class="btn small" data-action="levels">VOLVER</button>
+      </div>
+    </section>
+
+    <section id="shop" class="screen dim" hidden>
+      <div class="panel wide">
+        <div class="panel-head"><h2>ARSENAL</h2><div class="money-line">Dinero: <b class="money-val">0</b> $</div><button class="btn small" data-action="back-shop">LISTO</button></div>
+        <div id="loadout"></div>
+        <div class="shop-extra">
+          <button class="btn small" data-action="buy-med">Botiquín · 150 $</button>
+          <button class="btn small" data-action="buy-armor">Chaleco · 250 $</button>
+        </div>
+        <div id="shop-list" class="cards"></div>
+      </div>
+    </section>
+
+    <section id="character" class="screen side" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>PERSONAJE</h2><button class="btn small" data-action="back">LISTO</button></div>
+        <div class="field"><span>Superviviente</span><div class="chips" id="ch-kind"></div></div>
+        <div class="field"><span>Ropa</span><div class="chips" id="ch-outfit"></div></div>
+      </div>
+    </section>
+
+    <section id="settings" class="screen dim" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>AJUSTES</h2><button class="btn small" data-action="back-settings">LISTO</button></div>
+        <div class="field"><span>Cámara</span><div class="chips" id="set-cam"></div></div>
+        <div class="field"><span>Calidad gráfica</span><div class="chips" id="set-quality"></div></div>
+        <div class="field"><span>Sangre y desmembramiento</span><div class="chips" id="set-gore"></div></div>
+        <label class="field"><span>Sensibilidad</span><input type="range" id="set-sens" min="0.3" max="2.5" step="0.1" /></label>
+        <label class="field"><span>Volumen</span><input type="range" id="set-vol" min="0" max="1" step="0.05" /></label>
+      </div>
+    </section>
+
+    <section id="pause" class="screen dim" hidden>
+      <div class="panel">
+        <h2>PAUSA</h2>
+        <button class="btn primary" data-action="resume">CONTINUAR</button>
+        <button class="btn" data-action="toggle-cam" id="pause-cam">CÁMARA 2D</button>
+        <button class="btn" data-action="settings">AJUSTES</button>
+        <button class="btn" data-action="retry">REINICIAR NIVEL</button>
+        <button class="btn" data-action="quit">ABANDONAR</button>
+      </div>
+    </section>
+
+    <section id="dead" class="screen dim red" hidden>
+      <div class="panel">
+        <h2>HAS MUERTO</h2>
+        <p class="sub" id="dead-text"></p>
+        <button class="btn primary" data-action="retry">REINTENTAR</button>
+        <button class="btn" data-action="shop-from-end">ARSENAL</button>
+        <button class="btn" data-action="quit">MENÚ</button>
+      </div>
+    </section>
+
+    <section id="win" class="screen dim" hidden>
+      <div class="panel">
+        <p class="kicker">NIVEL SUPERADO</p>
+        <h2 id="win-name"></h2>
+        <ul id="win-stats" class="stats"></ul>
+        <button class="btn primary" data-action="next">SIGUIENTE NIVEL</button>
+        <button class="btn" data-action="shop-from-end">ARSENAL</button>
+        <button class="btn" data-action="quit">MENÚ</button>
+      </div>
+    </section>
+
+    <section id="busy" class="screen dim" hidden>
+      <p class="busy-text">Preparando el nivel…</p>
+    </section>
+
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

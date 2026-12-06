@@ -1,0 +1,8 @@
+{
+  "appId": "com.enriquehurtado.pasillorojo",
+  "appName": "Pasillo Rojo",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#070707"
+  }
+}
