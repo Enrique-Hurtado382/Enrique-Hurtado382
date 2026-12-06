@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pasillo Rojo</string>
+    <string name="title_activity_main">Pasillo Rojo</string>
+    <string name="package_name">com.enriquehurtado.pasillorojo</string>
+    <string name="custom_url_scheme">com.enriquehurtado.pasillorojo</string>
+</resources>

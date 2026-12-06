@@ -322,7 +322,7 @@ function setMode(mode, quiet = false) {
     side.reset();
   } else {
     tp.reset(g.player.yaw);
-    if (!quiet && !input.touch && ui === 'play') canvas.requestPointerLock?.();
+    if (!quiet && !input.touch && ui === 'play') input.requestLock();
   }
   g.player.root.visible = true;
 }
@@ -343,7 +343,7 @@ function pause() {
 function resume() {
   audio.resume();
   show('play');
-  if (G && G.mode === '3d' && !input.touch) canvas.requestPointerLock?.();
+  if (G && G.mode === '3d' && !input.touch) input.requestLock();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -1069,7 +1069,15 @@ function update(dt, active) {
   }
   if (g.mode === '2d') { fdir.z *= 0.3; fdir.normalize(); }
   flash.target.position.copy(flash.position).addScaledVector(fdir, 6);
-  flash.intensity = flashOn ? 42 : 0;
+  // the eye adapts: a body right in the beam does not burn out to white
+  let nearZ = 9;
+  for (const z of g.zombies.list) {
+    if (z.state === 'dead') continue;
+    _w.set(z.pos.x - flash.position.x, 0, z.pos.z - flash.position.z);
+    const d = _w.length();
+    if (d < nearZ && _w.dot(fdir) > d * 0.5) nearZ = d;
+  }
+  flash.intensity = flashOn ? 42 * THREE.MathUtils.clamp((nearZ - 0.3) / 2.4, 0.42, 1) : 0;
   bounce.position.set(p.pos.x, 2.0, p.pos.z + (g.mode === '2d' ? 0.6 : 0));
   bounce.intensity = flashOn ? 1.2 : 0.4;
   fill2d.intensity = g.mode === '2d' ? 0.85 : 0;
@@ -1323,7 +1331,7 @@ function hud(dt, active) {
     else if (d && d.broken) prompt = 'Puerta destrozada';
   }
   set('prompt', prompt, (v) => { $('#prompt').hidden = !v || input.touch; $('#prompt').innerHTML = v; $('#tb-use').classList.toggle('ready', !!v); });
-  set('lock', g.mode === '3d' && !input.touch && !input.locked && active && p.alive, (v) => { $('#lockhint').hidden = !v; });
+  set('lock', g.mode === '3d' && !input.touch && !input.locked && !input.lockFailed && active && p.alive, (v) => { $('#lockhint').hidden = !v; });
   void dt;
 }
 hud.cache = {};
@@ -1331,7 +1339,7 @@ hud.cache = {};
 function updateSlotsHud() {
   const g = G;
   const labels = ['1', '2', '3', '4'];
-  $('#slots').innerHTML = g.slots.map((id, i) => (id ? `<div class="${i === g.slot ? 'on' : ''}">${labels[i]} ${WEAPONS[id].name.split(' ')[0]}</div>` : '')).join('');
+  $('#slots').innerHTML = g.slots.map((id, i) => (id ? `<div class="${i === g.slot ? 'on' : ''}" data-si="${i}">${labels[i]} ${WEAPONS[id].name.split(' ')[0]}</div>` : '')).join('');
 }
 
 // ------------------------------------------------------------------ menus
@@ -1512,7 +1520,7 @@ document.addEventListener('click', (e) => {
     case 'back-settings': show(returnTo === 'pause' ? 'pause' : 'title'); break;
     case 'back': show('title'); break;
     case 'go':
-      startLevel(levelIndex).then(() => { if (!input.touch && G.mode === '3d') canvas.requestPointerLock?.(); });
+      startLevel(levelIndex).then(() => { if (!input.touch && G.mode === '3d') input.requestLock(); });
       break;
     case 'resume': resume(); break;
     case 'toggle-cam': setMode(G.mode === '3d' ? '2d' : '3d', true); resume(); break;
@@ -1528,6 +1536,12 @@ $('#btn-cam').addEventListener('click', (e) => {
   if (G && !G.menu && ui === 'play') setMode(G.mode === '3d' ? '2d' : '3d');
 });
 $('#btn-pause').addEventListener('click', (e) => { e.stopPropagation(); pause(); });
+$('#slots').addEventListener('pointerdown', (e) => {
+  const d = e.target.closest('[data-si]');
+  if (!d || !G || G.menu || ui !== 'play') return;
+  e.stopPropagation();
+  switchTo(Number(d.dataset.si));
+});
 
 if (native) {
   StatusBar.hide().catch(() => {});

@@ -316,7 +316,7 @@ const ZOMBIE_PAINT = /* glsl */ `
     col *= 1.0 - 0.3 * smoothstep(uLmB.y, uLmB.z, p.y);
     col = mix(col, col * 0.4, tornEdge);
     if (torn > 0.5) col = skin;
-    else zCloth = 0.75;
+    else zCloth = 1.0;
   }
   // painted hair, patchy where the scalp was torn
   if (head && uHairK > 0.5) {

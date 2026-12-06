@@ -151,7 +151,7 @@ body.mode2d #reticle { display: block; }
 .ammo b.low { color: var(--red2); }
 .ammo span { font-size: 18px; color: var(--dim); margin-left: 4px; }
 #slots { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 6px; }
-#slots div { font-family: var(--cond); font-size: 12px; padding: 2px 7px; border: 1px solid var(--line); color: var(--dim); background: rgba(0,0,0,0.4); }
+#slots div { pointer-events: auto; cursor: pointer; font-family: var(--cond); font-size: 12px; padding: 2px 7px; border: 1px solid var(--line); color: var(--dim); background: rgba(0,0,0,0.4); }
 #slots div.on { color: #000; background: var(--ink); }
 #reload-bar { height: 3px; background: rgba(255,255,255,0.1); margin-top: 6px; opacity: 0; }
 #reload-bar.on { opacity: 1; }
@@ -253,3 +253,4 @@ input[type=range] { width: 100%; accent-color: var(--red2); }
   .logo { font-size: 44px; }
   .sub { margin: 6px 0 10px; }
 }
+body.touch #slots div { font-size: 15px; padding: 6px 11px; }

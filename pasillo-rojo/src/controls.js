@@ -27,6 +27,7 @@ export class Input {
     this.mode = '3d';
     this.touch = matchMedia('(pointer: coarse)').matches;
     this.enabled = false;
+    this.lockFailed = false;
     this.wheel = 0;
     this.sprintToggle = false;
 
@@ -37,6 +38,7 @@ export class Input {
     layer.addEventListener('pointerdown', (e) => {
       if (!this.enabled || e.target.closest('button')) return;
       if (e.pointerType === 'mouse') return; // mouse handled below
+      this.lastTouch = performance.now();
       this.touch = true;
       document.body.classList.add('touch');
       const left = e.clientX < innerWidth * 0.4;
@@ -123,18 +125,23 @@ export class Input {
     });
     addEventListener('blur', () => { this.keys.clear(); this.held.clear(); });
 
-    // mouse
-    canvas.addEventListener('mousedown', (e) => {
+    // mouse (the touch layer lies over the canvas, so listen on both)
+    const onMouseDown = (e) => {
       if (!this.enabled) return;
+      if (e.sourceCapabilities?.firesTouchEvents || performance.now() - (this.lastTouch ?? -1e9) < 900) return;
+      if (e.target.closest?.('button')) return;
       this.touch = false;
       document.body.classList.remove('touch');
       if (this.mode === '3d' && document.pointerLockElement !== canvas) {
-        canvas.requestPointerLock?.();
-        return;
+        this.requestLock();
+        if (!this.lockFailed) return;
       }
       if (e.button === 0) { this.held.add('fire'); this.pressed.add('fire'); }
       if (e.button === 2) this.held.add('aim');
-    });
+    };
+    canvas.addEventListener('mousedown', onMouseDown);
+    layer.addEventListener('mousedown', onMouseDown);
+    layer.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mouseup', (e) => {
       if (e.button === 0) this.held.delete('fire');
       if (e.button === 2) this.held.delete('aim');
@@ -145,15 +152,38 @@ export class Input {
         this.look.dx += e.movementX * this.sensitivity;
         this.look.dy += e.movementY * this.sensitivity;
       } else {
+        // no pointer lock (refused by the page's frame): free mouse look
+        if (this.lockFailed && this.mode === '3d' && this.enabled) {
+          this.look.dx += (e.movementX || 0) * this.sensitivity * 1.4;
+          this.look.dy += (e.movementY || 0) * this.sensitivity * 1.4;
+        }
         this.mouse.x = e.clientX;
         this.mouse.y = e.clientY;
         this.mouse.inside = true;
       }
     });
+    document.addEventListener('mouseleave', () => { this.mouse.inside = false; });
+    document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
+    document.addEventListener('pointerlockchange', () => { if (this.locked) this.lockFailed = false; });
     canvas.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
   }
 
   get locked() { return document.pointerLockElement === this.canvas; }
+
+  /** Asks for pointer lock; some embedding frames refuse it, then the free-mouse fallback is used. */
+  requestLock() {
+    if (this.touch || this.locked) return;
+    if (!this.canvas.requestPointerLock) { this.lockFailed = true; return; }
+    try {
+      const r = this.canvas.requestPointerLock();
+      if (r && r.catch) r.catch(() => { this.lockFailed = true; });
+    } catch {
+      this.lockFailed = true;
+    }
+    // some frames neither grant nor refuse it
+    clearTimeout(this.lockTimer);
+    this.lockTimer = setTimeout(() => { if (!this.locked) this.lockFailed = true; }, 700);
+  }
 
   moveVector() {
     let x = this.move.x;
@@ -172,6 +202,12 @@ export class Input {
   get aiming() { return this.held.has('aim') || !!this.aimToggle; }
 
   consumeLook() {
+    // free-mouse fallback: keep turning while the cursor rests at a side edge
+    if (this.lockFailed && this.mode === '3d' && this.mouse.inside && !this.touch) {
+      const ex = this.mouse.x / innerWidth;
+      if (ex < 0.05) this.look.dx -= 12 * this.sensitivity;
+      else if (ex > 0.95) this.look.dx += 12 * this.sensitivity;
+    }
     const l = { dx: this.look.dx, dy: this.look.dy };
     this.look.dx = this.look.dy = 0;
     return l;
