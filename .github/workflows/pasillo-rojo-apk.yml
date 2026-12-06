@@ -1,0 +1,62 @@
+# Builds the Pasillo Rojo Android app (debug-signed APK, installable on any phone)
+# and publishes it as the "pasillo-rojo-apk" release of this repository.
+name: Pasillo Rojo APK
+
+on:
+  push:
+    branches: ['claude/zombie-game-3d-flat-style-66bac3']
+    paths: ['pasillo-rojo/**', '.github/workflows/pasillo-rojo-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pasillo-rojo-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pasillo-rojo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the game and copy it into the Android project
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Build the APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk ../PasilloRojo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PasilloRojo-apk
+          path: pasillo-rojo/PasilloRojo.apk
+
+      - name: Publish the APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete pasillo-rojo-apk --yes --cleanup-tag || true
+          gh release create pasillo-rojo-apk PasilloRojo.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Pasillo Rojo (APK para Android)" \
+            --notes "Descarga PasilloRojo.apk en el móvil y ábrelo para instalarlo (permite instalar apps de esta fuente si Android lo pide). Compilado desde ${GITHUB_SHA::7}."

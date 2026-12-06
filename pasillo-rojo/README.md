@@ -74,6 +74,15 @@ Se juega con dos cámaras que puedes cambiar en cualquier momento:
 
 Si el móvil va lento, pon la calidad en **Baja** (*Ajustes*).
 
+## Instalar en Android
+
+Cada cambio en el juego se compila solo en GitHub (`.github/workflows/pasillo-rojo-apk.yml`). El APK queda en la versión **pasillo-rojo-apk** de la sección *Releases* del repositorio.
+
+Para instalarlo:
+
+1. Descarga `PasilloRojo.apk` desde el móvil y ábrelo.
+2. Si Android lo pide, permite instalar apps de esa fuente.
+
 ## Probar y compilar
 
 Necesitas [Node.js](https://nodejs.org/) 22 o superior.
