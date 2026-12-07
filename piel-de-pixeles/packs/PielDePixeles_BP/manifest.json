@@ -1,0 +1,19 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Piel de Píxeles (comportamiento)",
+    "description": "Tu cuerpo está hecho de los píxeles de tu skin.",
+    "uuid": "be4b041a-23fc-4649-86e0-99f0637d2c50",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 60]
+  },
+  "modules": [
+    { "type": "data", "uuid": "ebe6250f-579e-444c-a616-db65694f9cd2", "version": [1, 0, 0] },
+    { "type": "script", "language": "javascript", "entry": "scripts/main.js", "uuid": "47bb9241-fafe-494d-8069-452ded4a8bd7", "version": [1, 0, 0] }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" },
+    { "module_name": "@minecraft/server-ui", "version": "2.3.0" },
+    { "uuid": "5abb7dac-c2a6-4ce1-bf3b-db23bbb6e76f", "version": [1, 0, 0] }
+  ]
+}

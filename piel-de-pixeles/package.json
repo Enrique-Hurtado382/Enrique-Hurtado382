@@ -1,0 +1,21 @@
+{
+  "name": "piel-de-pixeles",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Add-on para Minecraft Bedrock 1.26.60: tu cuerpo está hecho de los píxeles de tu skin.",
+  "type": "module",
+  "scripts": {
+    "generate": "node tools/generate.mjs",
+    "check": "tsc -p tsconfig.json",
+    "test": "node --import ./test/support/register.mjs --test test/*.test.mjs",
+    "build": "node tools/generate.mjs && node tools/icons.mjs && python3 tools/build.py",
+    "preview": "node tools/preview.mjs"
+  },
+  "devDependencies": {
+    "@minecraft/server": "2.11.0",
+    "@minecraft/server-ui": "2.3.0",
+    "pngjs": "^7.0.0",
+    "three": "^0.170.0",
+    "typescript": "^5.6.0"
+  }
+}

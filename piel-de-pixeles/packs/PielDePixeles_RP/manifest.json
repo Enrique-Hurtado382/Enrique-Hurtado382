@@ -1,0 +1,16 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Piel de Píxeles (recursos)",
+    "description": "Tu cuerpo está hecho de los píxeles de tu skin.",
+    "uuid": "5abb7dac-c2a6-4ce1-bf3b-db23bbb6e76f",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 60]
+  },
+  "modules": [
+    { "type": "resources", "uuid": "947d4452-20f7-470d-85ad-38ceb737f91e", "version": [1, 0, 0] }
+  ],
+  "dependencies": [
+    { "uuid": "be4b041a-23fc-4649-86e0-99f0637d2c50", "version": [1, 0, 0] }
+  ]
+}

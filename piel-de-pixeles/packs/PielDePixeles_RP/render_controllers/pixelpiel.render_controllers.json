@@ -1,0 +1,260 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.pixelpiel.body": {
+      "geometry": "Geometry.pixel",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ],
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "helmet": "variable.helmet_layer_visible"
+        },
+        {
+          "leftLegging": "variable.leg_layer_visible"
+        },
+        {
+          "rightLegging": "variable.leg_layer_visible"
+        },
+        {
+          "leftBoot": "variable.boot_layer_visible"
+        },
+        {
+          "rightBoot": "variable.boot_layer_visible"
+        },
+        {
+          "leftSock": "variable.boot_layer_visible && variable.leg_layer_visible"
+        },
+        {
+          "rightSock": "variable.boot_layer_visible && variable.leg_layer_visible"
+        },
+        {
+          "bodyArmor": "variable.chest_layer_visible"
+        },
+        {
+          "leftArmArmor": "variable.chest_layer_visible"
+        },
+        {
+          "rightArmArmor": "variable.chest_layer_visible"
+        },
+        {
+          "belt": "variable.chest_layer_visible && variable.leg_layer_visible"
+        }
+      ]
+    },
+    "controller.render.pixelpiel.block_top": {
+      "geometry": "Geometry.pp_block_top",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.pp_bt[math.clamp(variable.pp_blk - 1, 0, 39)]"
+      ],
+      "arrays": {
+        "textures": {
+          "Array.pp_bt": [
+            "Texture.ppbt_grass_block",
+            "Texture.ppbt_dirt",
+            "Texture.ppbt_coarse_dirt",
+            "Texture.ppbt_podzol",
+            "Texture.ppbt_mycelium",
+            "Texture.ppbt_stone",
+            "Texture.ppbt_cobblestone",
+            "Texture.ppbt_mossy_cobblestone",
+            "Texture.ppbt_sand",
+            "Texture.ppbt_red_sand",
+            "Texture.ppbt_gravel",
+            "Texture.ppbt_oak_planks",
+            "Texture.ppbt_spruce_planks",
+            "Texture.ppbt_birch_planks",
+            "Texture.ppbt_oak_log",
+            "Texture.ppbt_deepslate",
+            "Texture.ppbt_cobbled_deepslate",
+            "Texture.ppbt_andesite",
+            "Texture.ppbt_diorite",
+            "Texture.ppbt_granite",
+            "Texture.ppbt_sandstone",
+            "Texture.ppbt_snow",
+            "Texture.ppbt_netherrack",
+            "Texture.ppbt_end_stone",
+            "Texture.ppbt_stone_bricks",
+            "Texture.ppbt_clay",
+            "Texture.ppbt_mud",
+            "Texture.ppbt_moss_block",
+            "Texture.ppbt_tuff",
+            "Texture.ppbt_calcite",
+            "Texture.ppbt_terracotta",
+            "Texture.ppbt_soul_sand",
+            "Texture.ppbt_soul_soil",
+            "Texture.ppbt_obsidian",
+            "Texture.ppbt_packed_ice",
+            "Texture.ppbt_hay_block",
+            "Texture.ppbt_bricks",
+            "Texture.ppbt_oak_leaves",
+            "Texture.ppbt_melon",
+            "Texture.ppbt_blackstone"
+          ]
+        }
+      }
+    },
+    "controller.render.pixelpiel.block_side": {
+      "geometry": "Geometry.pp_block_side",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.pp_bs[math.clamp(variable.pp_blk - 1, 0, 39)]"
+      ],
+      "arrays": {
+        "textures": {
+          "Array.pp_bs": [
+            "Texture.ppbs_grass_block",
+            "Texture.ppbs_dirt",
+            "Texture.ppbs_coarse_dirt",
+            "Texture.ppbs_podzol",
+            "Texture.ppbs_mycelium",
+            "Texture.ppbs_stone",
+            "Texture.ppbs_cobblestone",
+            "Texture.ppbs_mossy_cobblestone",
+            "Texture.ppbs_sand",
+            "Texture.ppbs_red_sand",
+            "Texture.ppbs_gravel",
+            "Texture.ppbs_oak_planks",
+            "Texture.ppbs_spruce_planks",
+            "Texture.ppbs_birch_planks",
+            "Texture.ppbs_oak_log",
+            "Texture.ppbs_deepslate",
+            "Texture.ppbs_cobbled_deepslate",
+            "Texture.ppbs_andesite",
+            "Texture.ppbs_diorite",
+            "Texture.ppbs_granite",
+            "Texture.ppbs_sandstone",
+            "Texture.ppbs_snow",
+            "Texture.ppbs_netherrack",
+            "Texture.ppbs_end_stone",
+            "Texture.ppbs_stone_bricks",
+            "Texture.ppbs_clay",
+            "Texture.ppbs_mud",
+            "Texture.ppbs_moss_block",
+            "Texture.ppbs_tuff",
+            "Texture.ppbs_calcite",
+            "Texture.ppbs_terracotta",
+            "Texture.ppbs_soul_sand",
+            "Texture.ppbs_soul_soil",
+            "Texture.ppbs_obsidian",
+            "Texture.ppbs_packed_ice",
+            "Texture.ppbs_hay_block",
+            "Texture.ppbs_bricks",
+            "Texture.ppbs_oak_leaves",
+            "Texture.ppbs_melon",
+            "Texture.ppbs_blackstone"
+          ]
+        }
+      }
+    },
+    "controller.render.pixelpiel.block_bottom": {
+      "geometry": "Geometry.pp_block_bottom",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.pp_bb[math.clamp(variable.pp_blk - 1, 0, 39)]"
+      ],
+      "arrays": {
+        "textures": {
+          "Array.pp_bb": [
+            "Texture.ppbb_grass_block",
+            "Texture.ppbb_dirt",
+            "Texture.ppbb_coarse_dirt",
+            "Texture.ppbb_podzol",
+            "Texture.ppbb_mycelium",
+            "Texture.ppbb_stone",
+            "Texture.ppbb_cobblestone",
+            "Texture.ppbb_mossy_cobblestone",
+            "Texture.ppbb_sand",
+            "Texture.ppbb_red_sand",
+            "Texture.ppbb_gravel",
+            "Texture.ppbb_oak_planks",
+            "Texture.ppbb_spruce_planks",
+            "Texture.ppbb_birch_planks",
+            "Texture.ppbb_oak_log",
+            "Texture.ppbb_deepslate",
+            "Texture.ppbb_cobbled_deepslate",
+            "Texture.ppbb_andesite",
+            "Texture.ppbb_diorite",
+            "Texture.ppbb_granite",
+            "Texture.ppbb_sandstone",
+            "Texture.ppbb_snow",
+            "Texture.ppbb_netherrack",
+            "Texture.ppbb_end_stone",
+            "Texture.ppbb_stone_bricks",
+            "Texture.ppbb_clay",
+            "Texture.ppbb_mud",
+            "Texture.ppbb_moss_block",
+            "Texture.ppbb_tuff",
+            "Texture.ppbb_calcite",
+            "Texture.ppbb_terracotta",
+            "Texture.ppbb_soul_sand",
+            "Texture.ppbb_soul_soil",
+            "Texture.ppbb_obsidian",
+            "Texture.ppbb_packed_ice",
+            "Texture.ppbb_hay_block",
+            "Texture.ppbb_bricks",
+            "Texture.ppbb_oak_leaves",
+            "Texture.ppbb_melon",
+            "Texture.ppbb_blackstone"
+          ]
+        }
+      }
+    },
+    "controller.render.pixelpiel.mob": {
+      "geometry": "Array.pp_mg[math.clamp(variable.pp_mob - 1, 0, 6)]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.pp_mt[math.clamp(variable.pp_mob - 1, 0, 6)]"
+      ],
+      "arrays": {
+        "geometries": {
+          "Array.pp_mg": [
+            "Geometry.ppmg_pig",
+            "Geometry.ppmg_cow",
+            "Geometry.ppmg_chicken",
+            "Geometry.ppmg_creeper",
+            "Geometry.ppmg_zombie",
+            "Geometry.ppmg_skeleton",
+            "Geometry.ppmg_wolf"
+          ]
+        },
+        "textures": {
+          "Array.pp_mt": [
+            "Texture.ppmt_pig",
+            "Texture.ppmt_cow",
+            "Texture.ppmt_chicken",
+            "Texture.ppmt_creeper",
+            "Texture.ppmt_zombie",
+            "Texture.ppmt_skeleton",
+            "Texture.ppmt_wolf"
+          ]
+        }
+      }
+    }
+  }
+}
