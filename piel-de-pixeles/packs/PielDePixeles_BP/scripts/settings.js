@@ -2,8 +2,12 @@
 const KEY = 'pixelpiel:ajustes';
 
 export const DEFAULTS = {
-  voxel: true,
+  // false = en reposo se dibuja tu modelo de siempre (sirve con cualquier skin);
+  // el cuerpo de píxeles aparece al deshacerte o cambiar de forma.
+  voxel: false,
   slim: false,
+  /** Ya se ha preguntado el tipo de brazos de la skin. */
+  asked: false,
   boat: true,
   disguise: true,
   fall: true,

@@ -16,8 +16,28 @@ const MOB_ICONS = {
   wolf: 'textures/items/bone',
 };
 
+/**
+ * El juego no dice a los scripts si la skin tiene brazos finos: se pregunta
+ * una vez (se puede cambiar en Ajustes).
+ * @param {Piel} piel
+ */
+async function askSkin(piel) {
+  const res = await new ActionFormData()
+    .title(T('pixelpiel.skin.title'))
+    .body(T('pixelpiel.skin.body'))
+    .button(T('pixelpiel.skin.wide'))
+    .button(T('pixelpiel.skin.slim'))
+    .show(piel.player);
+  if (res.canceled || res.selection === undefined) return false;
+  piel.s.slim = res.selection === 1;
+  piel.s.asked = true;
+  piel.saveSettings();
+  return true;
+}
+
 /** @param {Piel} piel */
 export async function openMenu(piel) {
+  if (!piel.s.asked && !(await askSkin(piel))) return;
   const form = new ActionFormData()
     .title(T('pixelpiel.menu.title'))
     .body(T('pixelpiel.menu.body'))

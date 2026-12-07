@@ -4,9 +4,16 @@ Add-on para **Minecraft Bedrock 1.26.60**: tu cuerpo está hecho de los píxeles
 
 Está inspirado en las mecánicas del mod de Java *Skin Deep* que salen en los vídeos, pero es una versión propia para Bedrock: el código, los modelos y los iconos se han hecho desde cero y las texturas de bloques y mobs son las del propio juego (no se copian).
 
-![Formas del cuerpo](docs/vista-previa-formas.png)
+![Vista previa](docs/vista-previa.png)
 
-*Vista previa generada fuera del juego con una skin de prueba: forma normal, barca, blob trepador, enjambre y el paso intermedio hacia bloque o mob.*
+*Vista previa hecha fuera del juego con una skin de prueba ([docs/skin-de-prueba.png](docs/skin-de-prueba.png)): usa la misma geometría, las mismas animaciones y las mismas mecánicas que el add-on. Cada píxel sale del color de la skin.*
+
+## Funciona con tu skin
+
+- **En reposo te ves exactamente como siempre**: se dibuja tu modelo normal del juego, así que vale cualquier skin (clásica, tipo Alex, HD, de packs o del Creador de personajes).
+- **Al deshacerte o cambiar de forma** aparece el cuerpo de píxeles, hecho píxel a píxel con tu skin. Con skins clásicas (64×64 o HD 128×128) cada trocito sale con su color exacto.
+- La primera vez que usas el Núcleo te pregunta si tu skin tiene **brazos normales (Steve) o finos (Alex)**, porque el juego no se lo dice a los add-ons. Se cambia en Ajustes.
+- Skins del **Creador de personajes**: en reposo se ven perfectas, pero el juego guarda su textura con otra distribución, así que mientras estás hecho pedazos o en otra forma algunos colores pueden salir mezclados. No hay forma de leer esa distribución desde un add-on.
 
 ## Instalar
 
@@ -39,7 +46,7 @@ Comando para cambiar de forma: `/pixelpiel:forma <cubo|trepar|enjambre|deshacers
 
 Menú → **Ajustes** (se guardan por jugador):
 
-- Cuerpo de píxeles visible (si lo quitas ves el modelo normal salvo durante los efectos)
+- Verte hecho de píxeles también en reposo (desactivado: en reposo se ve tu modelo normal; actívalo con skins clásicas si quieres el aspecto de píxeles sueltos siempre)
 - Brazos finos (actívalo si tu skin es de tipo Alex)
 - Barca automática en el agua
 - Disfrazarte al agacharte quieto
@@ -55,12 +62,12 @@ Bedrock no deja hacer todo lo que hace un mod de Java, así que algunas cosas fu
 
 - **No hay teclas propias** (como la «J»): todo va con el Núcleo de píxeles, agacharse, el menú y los comandos.
 - **La caja de colisión del jugador no cambia.** Colarse por huecos y el enjambre mueven los píxeles con una animación y luego te teletransportan; trepar y la barca empujan tu velocidad desde el script.
-- **Skins del Creador de personajes (persona):** el cuerpo de píxeles se hace con la textura clásica de 64×64. Con skins clásicas funciona; con skins de persona puede verse raro. En ese caso desactiva «Cuerpo de píxeles visible».
-- El juego no dice si tu skin es de brazos finos: hay que marcarlo en Ajustes.
+- **Skins del Creador de personajes:** ver «Funciona con tu skin» más arriba.
+- El juego no dice si tu skin es de brazos finos: se pregunta una vez.
 - El disfraz funciona con 40 bloques comunes (y los parecidos por etiqueta: tierra, piedra, arena, madera…). El nombre del jugador sigue viéndose encima del bloque.
 - Las formas de mob son visuales: sigues teniendo tu vida, tu inventario y tu tamaño.
 - **Choca con otros add-ons que cambien el modelo del jugador** (los que modifican `player.entity.json`): solo puede ganar uno.
-- El cuerpo tiene muchos huesos (unos 535). En móviles poco potentes puede bajar los FPS; quitar «Cuerpo de píxeles visible» lo aligera.
+- El cuerpo de píxeles tiene muchos huesos (unos 535). Solo se dibuja durante los efectos y las formas, pero en móviles poco potentes puede bajar los FPS en esos momentos.
 
 ### Estado de las pruebas
 
@@ -68,7 +75,7 @@ Bedrock no deja hacer todo lo que hace un mod de Java, así que algunas cosas fu
 
 - Los scripts se validan con TypeScript contra las definiciones oficiales de `@minecraft/server` 2.11.0 y `@minecraft/server-ui` 2.3.0.
 - 18 pruebas automáticas simulan el servidor tick a tick y un cliente que ejecuta las animaciones Molang generadas: explosiones (incluido caer sobre losas), caídas, disfraz, colarse por rejas, enjambre, trepar, barca, golpes, mobs y reaparecer.
-- La vista previa de arriba sale de esas mismas animaciones.
+- La vista previa de arriba sale de esas mismas animaciones y mecánicas.
 
 Pruébalo primero en una copia de tu mundo. Si algo no se ve bien, apunta qué hacías y qué versión exacta del juego tienes.
 
@@ -81,7 +88,7 @@ npm install
 npm run build     # genera modelos, animaciones, iconos y dist/PielDePixeles.mcaddon
 npm test          # pruebas de las animaciones y de las mecánicas
 npm run check     # comprobación de tipos de los scripts
-npm run preview   # vuelve a dibujar preview/formas.png
+npm run preview   # vuelve a dibujar docs/vista-previa.png (o: npm run preview -- mi-skin.png)
 ```
 
 Cómo funciona por dentro:

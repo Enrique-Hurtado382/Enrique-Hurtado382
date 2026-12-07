@@ -9,7 +9,7 @@
     "check": "tsc -p tsconfig.json",
     "test": "node --import ./test/support/register.mjs --test test/*.test.mjs",
     "build": "node tools/generate.mjs && node tools/icons.mjs && python3 tools/build.py",
-    "preview": "node tools/preview.mjs"
+    "preview": "node --import ./test/support/register.mjs tools/preview.mjs"
   },
   "devDependencies": {
     "@minecraft/server": "2.11.0",
