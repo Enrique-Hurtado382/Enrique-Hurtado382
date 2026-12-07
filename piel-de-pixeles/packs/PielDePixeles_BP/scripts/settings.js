@@ -2,11 +2,9 @@
 const KEY = 'pixelpiel:ajustes';
 
 export const DEFAULTS = {
-  // false = en reposo se dibuja tu modelo de siempre (sirve con cualquier skin);
-  // el cuerpo de píxeles aparece al deshacerte o cambiar de forma.
-  voxel: false,
+  /** Los píxeles usan la textura de Alex (brazos finos) en vez de la de Steve. */
   slim: false,
-  /** Ya se ha preguntado el tipo de brazos de la skin. */
+  /** Ya se ha preguntado qué textura usar. */
   asked: false,
   boat: true,
   disguise: true,

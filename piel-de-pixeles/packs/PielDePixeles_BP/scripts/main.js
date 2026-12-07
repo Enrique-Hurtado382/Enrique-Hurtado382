@@ -1,10 +1,13 @@
 // Piel de Píxeles — add-on para Minecraft Bedrock 1.26.60.
-// Tu cuerpo está hecho de los píxeles de tu skin.
+// Tu cuerpo está hecho de píxeles: explosiones, caídas, golpes y formas.
+// Lo que se ve lo dibuja una entidad propia (pixelpiel:cuerpo) que acompaña a
+// cada jugador; el add-on no toca el modelo del jugador.
 
 import {
   world, system, ItemStack, CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, EntityDamageCause,
 } from '@minecraft/server';
 import { Piel } from './piel.js';
+import { purgeStray, purgeAll } from './cuerpo.js';
 import { MOBS } from './data/mobs.js';
 import { openMenu } from './ui.js';
 
@@ -18,6 +21,7 @@ const pieles = new Map();
 function piel(player) {
   let p = pieles.get(player.id);
   if (!p || p.player !== player) {
+    p?.cuerpo.remove();
     p = new Piel(player, (x) => {
       openMenu(x).catch(() => {});
     });
@@ -71,14 +75,21 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
       return { status: CustomCommandStatus.Success };
     },
   );
+  reg.registerCommand(
+    { name: 'pixelpiel:prueba', description: 'Comprueba que Piel de Píxeles se ve bien', permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
+    (origin) => {
+      const player = asPlayer(origin.sourceEntity);
+      if (!player) return { status: CustomCommandStatus.Failure, message: 'Solo para jugadores' };
+      system.run(() => piel(player).prueba());
+      return { status: CustomCommandStatus.Success };
+    },
+  );
 });
 
 // ---------------------------------------------------------------- jugadores
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   const p = piel(player);
   p.reset();
-  // El cliente puede tardar en tener al jugador listo: se repite el estado.
-  system.runTimeout(() => p.player.isValid && p.ch.resync(), 40);
   if (initialSpawn) {
     if (!player.getDynamicProperty(GIVEN)) {
       try {
@@ -93,8 +104,14 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
 });
 
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+  pieles.get(playerId)?.cuerpo.remove();
   pieles.delete(playerId);
 });
+
+// Entidades pixelpiel:cuerpo que quedaron guardadas en el mundo (al salir o
+// al recargar los scripts): no son de nadie y se quitan.
+world.afterEvents.entityLoad.subscribe(({ entity }) => purgeStray(entity));
+world.afterEvents.worldLoad.subscribe(() => purgeAll());
 
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
   const player = asPlayer(deadEntity);
@@ -163,7 +180,12 @@ world.afterEvents.projectileHitEntity.subscribe((ev) => {
 });
 
 // ---------------------------------------------------------------- bucle
+let purged = false;
 system.runInterval(() => {
+  if (!purged) {
+    purged = true;
+    purgeAll();
+  }
   for (const player of world.getAllPlayers()) {
     try {
       piel(player).tick();

@@ -17,8 +17,9 @@ const MOB_ICONS = {
 };
 
 /**
- * El juego no dice a los scripts si la skin tiene brazos finos: se pregunta
- * una vez (se puede cambiar en Ajustes).
+ * Un add-on no puede leer los colores de la skin de nadie: el cuerpo de
+ * píxeles usa la textura de Steve o la de Alex. Se pregunta una vez (se puede
+ * cambiar en Ajustes).
  * @param {Piel} piel
  */
 async function askSkin(piel) {
@@ -74,7 +75,7 @@ async function openMobs(piel) {
   else await openMenu(piel);
 }
 
-const SETTINGS = /** @type {const} */ (['voxel', 'slim', 'boat', 'disguise', 'fall', 'explode', 'arrows', 'hits', 'squeeze']);
+const SETTINGS = /** @type {const} */ (['slim', 'boat', 'disguise', 'fall', 'explode', 'arrows', 'hits', 'squeeze']);
 
 /** @param {Piel} piel */
 async function openSettings(piel) {

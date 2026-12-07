@@ -1,3 +1,3 @@
 // Archivo generado por tools/generate.mjs: no editar a mano.
-/** id = valor de v.pp_mob en el cliente. */
+/** id = valor de la propiedad pixelpiel:mob. */
 export const MOBS = [{"id":1,"key":"pig","entity":"minecraft:pig","name":"entity.pig.name"},{"id":2,"key":"cow","entity":"minecraft:cow","name":"entity.cow.name"},{"id":3,"key":"chicken","entity":"minecraft:chicken","name":"entity.chicken.name"},{"id":4,"key":"creeper","entity":"minecraft:creeper","name":"entity.creeper.name"},{"id":5,"key":"zombie","entity":"minecraft:zombie","name":"entity.zombie.name"},{"id":6,"key":"skeleton","entity":"minecraft:skeleton","name":"entity.skeleton.name"},{"id":7,"key":"wolf","entity":"minecraft:wolf","name":"entity.wolf.name"}];

@@ -9,46 +9,16 @@
         }
       ],
       "textures": [
-        "Texture.default"
+        "Array.pp_skin[query.property('pixelpiel:alex') ? 1 : 0]"
       ],
-      "part_visibility": [
-        {
-          "*": true
-        },
-        {
-          "helmet": "variable.helmet_layer_visible"
-        },
-        {
-          "leftLegging": "variable.leg_layer_visible"
-        },
-        {
-          "rightLegging": "variable.leg_layer_visible"
-        },
-        {
-          "leftBoot": "variable.boot_layer_visible"
-        },
-        {
-          "rightBoot": "variable.boot_layer_visible"
-        },
-        {
-          "leftSock": "variable.boot_layer_visible && variable.leg_layer_visible"
-        },
-        {
-          "rightSock": "variable.boot_layer_visible && variable.leg_layer_visible"
-        },
-        {
-          "bodyArmor": "variable.chest_layer_visible"
-        },
-        {
-          "leftArmArmor": "variable.chest_layer_visible"
-        },
-        {
-          "rightArmArmor": "variable.chest_layer_visible"
-        },
-        {
-          "belt": "variable.chest_layer_visible && variable.leg_layer_visible"
+      "arrays": {
+        "textures": {
+          "Array.pp_skin": [
+            "Texture.steve",
+            "Texture.alex"
+          ]
         }
-      ]
+      }
     },
     "controller.render.pixelpiel.block_top": {
       "geometry": "Geometry.pp_block_top",
@@ -58,7 +28,7 @@
         }
       ],
       "textures": [
-        "Array.pp_bt[math.clamp(variable.pp_blk - 1, 0, 39)]"
+        "Array.pp_bt[math.clamp(query.property('pixelpiel:blk') - 1, 0, 39)]"
       ],
       "arrays": {
         "textures": {
@@ -115,7 +85,7 @@
         }
       ],
       "textures": [
-        "Array.pp_bs[math.clamp(variable.pp_blk - 1, 0, 39)]"
+        "Array.pp_bs[math.clamp(query.property('pixelpiel:blk') - 1, 0, 39)]"
       ],
       "arrays": {
         "textures": {
@@ -172,7 +142,7 @@
         }
       ],
       "textures": [
-        "Array.pp_bb[math.clamp(variable.pp_blk - 1, 0, 39)]"
+        "Array.pp_bb[math.clamp(query.property('pixelpiel:blk') - 1, 0, 39)]"
       ],
       "arrays": {
         "textures": {
@@ -222,14 +192,14 @@
       }
     },
     "controller.render.pixelpiel.mob": {
-      "geometry": "Array.pp_mg[math.clamp(variable.pp_mob - 1, 0, 6)]",
+      "geometry": "Array.pp_mg[math.clamp(query.property('pixelpiel:mob') - 1, 0, 6)]",
       "materials": [
         {
           "*": "Material.default"
         }
       ],
       "textures": [
-        "Array.pp_mt[math.clamp(variable.pp_mob - 1, 0, 6)]"
+        "Array.pp_mt[math.clamp(query.property('pixelpiel:mob') - 1, 0, 6)]"
       ],
       "arrays": {
         "geometries": {

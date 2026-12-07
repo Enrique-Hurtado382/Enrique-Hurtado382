@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // Vista previa fiel del cuerpo de píxeles, fuera del juego.
 //
-// Usa la geometría generada (cada tesela con su texel de la skin), las
-// animaciones Molang (con el mini-intérprete) y las mecánicas reales del
-// behavior pack sobre una imitación del juego. Guarda docs/vista-previa.png.
+// Usa la geometría generada (cada tesela con su texel de la textura), el
+// Molang real de la entidad pixelpiel:cuerpo y sus animaciones (con el
+// mini-intérprete) y las mecánicas reales del behavior pack sobre una
+// imitación del juego. Guarda docs/vista-previa.png.
 //
-// Uso: npm run preview   (o: node --import ./test/support/register.mjs tools/preview.mjs [skin.png])
+// En el juego la textura es la de Steve o la de Alex (textures/entity/steve.png
+// del juego base). Para verla igual, pásala como argumento:
+// Uso: npm run preview -- [textura.png]
 import { readFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,19 +99,22 @@ function simulate(setupFn, ticks, extra = {}, blocks = { '-2,64,1': 'minecraft:s
   const player = makePlayer(makeDimension(blocks), playerOver);
   const piel = new Piel(player, () => {});
   const cl = client(player, extra);
+  const run = (n) => {
+    for (let k = 0; k < n; k++) {
+      system.currentTick++;
+      piel.tick();
+      cl.sync();
+    }
+  };
+  run(30); // la entidad que dibuja ya existe
   setupFn(piel, player);
-  for (let k = 0; k < ticks; k++) {
-    system.currentTick++;
-    piel.tick();
-    cl.sync();
-  }
-  cl.sync();
+  run(ticks);
   return sceneFrom(player, cl);
 }
 
 const dyn = { pp_gs: 0.7, pp_gu: 0.6, pp_gd: 0 };
 const scenes = [
-  ['Normal', simulate(() => {}, 1)],
+  ['Cuerpo de píxeles (/pixelpiel:prueba)', simulate((p) => { p.body.forceOn = true; p.body.settle(); }, 5)],
   ['Golpe leve: andas con huecos', simulate((p) => p.onFall(3), 20)],
   ['Explosión: píxeles en el suelo (y sobre una losa)', simulate((p) => p.onExplosion(12, { x: 1.4, y: 64.6, z: -0.6 }), 40)],
   ['Barca (en el agua)', simulate(() => {}, 40, dyn, WATER, { location: { x: 0.5, y: 63.4, z: 0.5 }, isOnGround: false })],

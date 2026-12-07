@@ -8,34 +8,38 @@ import { FACES, FACE_ORDER, texelMaybeMirror, onFace, tile } from '../lib/boxuv.
 
 const CHUNK = 4;
 
-// Animaciones de andar/mirar por tipo de esqueleto.
+// Animaciones de andar/mirar por tipo de esqueleto. Las dibuja la entidad
+// acompañante, así que en vez de las consultas del jugador usan lo que ella
+// calcula: v.pp_pitch (mirar arriba/abajo), v.pp_tcos (paso), v.pp_air (en el
+// aire) y v.pp_t (reloj).
+const HEAD = ['math.clamp(v.pp_pitch, -60, 60)', 0, 0];
 const RIGS = {
   quadruped: {
-    head: ['q.target_x_rotation', 'q.target_y_rotation', 0],
-    leg0: ['v.tcos0*1.4', 0, 0], leg3: ['v.tcos0*1.4', 0, 0],
-    leg1: ['-v.tcos0*1.4', 0, 0], leg2: ['-v.tcos0*1.4', 0, 0],
+    head: HEAD,
+    leg0: ['v.pp_tcos*1.4', 0, 0], leg3: ['v.pp_tcos*1.4', 0, 0],
+    leg1: ['-v.pp_tcos*1.4', 0, 0], leg2: ['-v.pp_tcos*1.4', 0, 0],
   },
   chicken: {
-    head: ['q.target_x_rotation', 'q.target_y_rotation', 0],
-    leg0: ['v.tcos0*1.4', 0, 0], leg1: ['-v.tcos0*1.4', 0, 0],
-    wing0: [0, 0, 'q.is_on_ground ? 0 : math.sin(q.life_time*1600)*45'],
-    wing1: [0, 0, 'q.is_on_ground ? 0 : -math.sin(q.life_time*1600)*45'],
+    head: HEAD,
+    leg0: ['v.pp_tcos*1.4', 0, 0], leg1: ['-v.pp_tcos*1.4', 0, 0],
+    wing0: [0, 0, 'v.pp_air ? math.sin(v.pp_t*1600)*45 : 0'],
+    wing1: [0, 0, 'v.pp_air ? -math.sin(v.pp_t*1600)*45 : 0'],
   },
   zombie: {
-    head: ['q.target_x_rotation', 'q.target_y_rotation', 0],
-    rightArm: ['-90+math.sin(q.life_time*60)*4', 0, 0], leftArm: ['-90-math.sin(q.life_time*60)*4', 0, 0],
-    rightLeg: ['v.tcos0*1.4', 0, 0], leftLeg: ['-v.tcos0*1.4', 0, 0],
+    head: HEAD,
+    rightArm: ['-90+math.sin(v.pp_t*60)*4', 0, 0], leftArm: ['-90-math.sin(v.pp_t*60)*4', 0, 0],
+    rightLeg: ['v.pp_tcos*1.4', 0, 0], leftLeg: ['-v.pp_tcos*1.4', 0, 0],
   },
   skeleton: {
-    head: ['q.target_x_rotation', 'q.target_y_rotation', 0],
-    rightArm: ['-v.tcos0', 0, 0], leftArm: ['v.tcos0', 0, 0],
-    rightLeg: ['v.tcos0*1.4', 0, 0], leftLeg: ['-v.tcos0*1.4', 0, 0],
+    head: HEAD,
+    rightArm: ['-v.pp_tcos', 0, 0], leftArm: ['v.pp_tcos', 0, 0],
+    rightLeg: ['v.pp_tcos*1.4', 0, 0], leftLeg: ['-v.pp_tcos*1.4', 0, 0],
   },
   wolf: {
-    head: ['q.target_x_rotation', 'q.target_y_rotation', 0],
-    leg0: ['v.tcos0*1.4', 0, 0], leg3: ['v.tcos0*1.4', 0, 0],
-    leg1: ['-v.tcos0*1.4', 0, 0], leg2: ['-v.tcos0*1.4', 0, 0],
-    tail: ['60+math.sin(q.life_time*400)*6', 'math.sin(q.life_time*700)*15', 0],
+    head: HEAD,
+    leg0: ['v.pp_tcos*1.4', 0, 0], leg3: ['v.pp_tcos*1.4', 0, 0],
+    leg1: ['-v.pp_tcos*1.4', 0, 0], leg2: ['-v.pp_tcos*1.4', 0, 0],
+    tail: ['60+math.sin(v.pp_t*400)*6', 'math.sin(v.pp_t*700)*15', 0],
   },
 };
 const RIG_OF = { pig: 'quadruped', cow: 'quadruped', creeper: 'quadruped', chicken: 'chicken', zombie: 'zombie', skeleton: 'skeleton', wolf: 'wolf' };
@@ -54,8 +58,14 @@ export function buildMobs(dataPath) {
     const id = index + 1;
     const rand = rng(1000 + id);
     const P = `ppm${id}_`;
-    const bones = [{ name: 'ppm_root', pivot: [0, 0, 0] }];
-    const anim = { ppm_root: { scale: ml(1 / PLAYER_SCALE) } };
+    // pp_move → pp_yaw colocan y giran el mob como el jugador (generate.mjs).
+    const bones = [
+      { name: 'pp_move', pivot: [0, 0, 0] },
+      { name: 'pp_yaw', parent: 'pp_move', pivot: [0, 0, 0] },
+      { name: 'ppm_root', parent: 'pp_yaw', pivot: [0, 0, 0] },
+    ];
+    // Su dueño, en primera persona, no se ve a sí mismo (la cámara quedaría dentro).
+    const anim = { ppm_root: { scale: `v.pp_fp ? 0 : ${ml(1 / PLAYER_SCALE)}` } };
     let chunkCount = 0;
     let tileCount = 0;
     const rig = RIGS[RIG_OF[mob.key]] || {};
@@ -106,7 +116,7 @@ export function buildMobs(dataPath) {
           const len = Math.hypot(...g.n) || 1;
           const n = g.n.map((x) => x / len);
           const dl = r3(rand());
-          const PR = `t.k=math.clamp((v.pp_t-v.pp_xt0-${dl}*0.4)/0.3,0,1);t.e=t.k*t.k*(3-2*t.k);t.e=v.pp_xdir>0?t.e:1-t.e;`;
+          const PR = `t.k=math.clamp((v.pp_t-v.pp_xt0-${dl}*0.4)/0.3,0,1);t.e=t.k*t.k*(3-2*t.k);t.e=v.pp_xd>0?t.e:1-t.e;`;
           anim[name] = {
             position: n.map((x) => `${PR}return ${ml(-3 * x)}*(1-t.e);`),
             scale: `${PR}return t.e;`,

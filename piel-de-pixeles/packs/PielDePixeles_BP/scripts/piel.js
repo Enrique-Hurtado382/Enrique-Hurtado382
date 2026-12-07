@@ -1,8 +1,13 @@
 // Lógica de Piel de Píxeles para un jugador: formas, habilidades y reacciones
 // a golpes. Se llama a tick() en cada tick del servidor.
+//
+// Lo que se ve lo dibuja la entidad pixelpiel:cuerpo (cuerpo.js). Mientras
+// enseña algo, el jugador lleva el efecto de invisibilidad; el resto del
+// tiempo se ve su personaje de siempre, con su skin.
 
 import { system, InputPermissionCategory, InputButton, ButtonState, Direction, EquipmentSlot } from '@minecraft/server';
 import { Body, N, rayDistance, pickClusters } from './body.js';
+import { Cuerpo } from './cuerpo.js';
 import { LAYOUT } from './data/clusters.js';
 import { BLOCKS, TAG_FALLBACKS } from './data/blocks.js';
 import { MOBS } from './data/mobs.js';
@@ -33,6 +38,9 @@ const POROUS = /iron_bars|fence|glass_pane|_pane$|_door$|_trapdoor$|chain$|grate
 const PASSABLE = /short_grass|tall_grass|^minecraft:grass$|fern|flower|tulip|poppy|dandelion|orchid|allium|azure_bluet|daisy|cornflower|lily_of_the_valley|torch|sapling|vine|dead_bush|snow_layer|carpet|button|lever|rail|pressure_plate|redstone_wire|_sign|banner|seagrass|kelp|sugar_cane|wheat|carrots|potatoes|beetroot|sweet_berry|mushroom$|light_block|structure_void|tripwire/;
 
 const WEAPON = /_sword$|_axe$|trident|mace/;
+
+/** Duración del efecto de invisibilidad que se pone (se renueva antes de acabar). */
+const INVIS_TICKS = 60;
 
 /** @param {Dimension} dim @param {Vector3} loc @returns {Block|undefined} */
 function blockAt(dim, loc) {
@@ -101,7 +109,8 @@ export class Piel {
   constructor(player, openMenu) {
     this.player = player;
     this.openMenu = openMenu;
-    this.body = new Body(player);
+    this.cuerpo = new Cuerpo(player, () => this.onCuerpo());
+    this.body = new Body(player, () => this.cuerpo.get());
     this.s = loadSettings(player);
     /** @type {Form} */
     this.form = 'cube';
@@ -126,7 +135,11 @@ export class Piel {
     this.disguisePos = null;
     this.boatWy = -999;
     this.boatRamp = -1;
-    this.dimId = player.dimension.id;
+    /** La invisibilidad actual la puso el add-on (no una poción). */
+    this.invisOurs = false;
+    this.invisUntil = 0;
+    /** /pixelpiel:prueba en marcha: no hay cambios de forma automáticos. */
+    this.demo = false;
     this.applySettings();
   }
 
@@ -177,7 +190,6 @@ export class Piel {
   }
 
   applySettings() {
-    this.ch.set('pp_vox', this.s.voxel);
     this.ch.set('pp_slim', this.s.slim);
     this.body.slim = this.s.slim;
     this.ch.flush();
@@ -211,21 +223,69 @@ export class Piel {
     this.ceil = false;
     this.boatWy = -999;
     this.boatRamp = -1;
+    this.demo = false;
     const b = this.body;
     b.shape = LAYOUT.REST;
     b.lying.fill(null);
     b.anchor = null;
     b.hideGear = false;
+    b.forceOn = false;
     b.busyUntil = 0;
     b.needSettle = false;
     const ch = this.ch;
     ch.forget();
-    for (const k of ['blk', 'mob', 'hide', 'all', 'on', 'dmg', 'wnx', 'wnz', 'ceil', 'jit', 'spn', 'ra', 'yo', 'arc', 'tum', 'wy', 'ramp', 'xdir']) ch.set(`pp_${k}`, 0);
+    for (const k of ['blk', 'mob', 'all', 'on', 'dmg', 'wnx', 'wnz', 'ceil', 'jit', 'spn', 'ra', 'yo', 'arc', 'tum', 'wy', 'ramp', 'xdir']) ch.set(`pp_${k}`, 0);
     ch.set('pp_lf', LAYOUT.REST);
     ch.set('pp_lt', LAYOUT.REST);
     for (let i = 0; i < N; i++) for (const k of ['d', 'm', 'n', 'q']) ch.set(`pp_${k}${i}`, 0);
     this.applySettings();
+    // Lo que tenga la entidad en el cliente se vuelve a mandar entero.
+    ch.resync();
     this.lock(false);
+    this.syncVisibility();
+  }
+
+  /** Se acaba de crear la entidad que dibuja: hay que mandarle todo. */
+  onCuerpo() {
+    this.ch.applyProps();
+    // El cliente tarda un poco en tener la entidad: se repite el estado.
+    this.after(2, () => this.ch.resync());
+    this.after(20, () => this.ch.resync());
+  }
+
+  /** ¿La entidad está enseñando algo? */
+  get showing() {
+    const ch = this.ch;
+    return ch.get('pp_on') > 0 || ch.get('pp_blk') > 0 || ch.get('pp_mob') > 0;
+  }
+
+  /**
+   * Mientras la entidad enseña algo, el jugador es invisible (si no, se verían
+   * los dos). Si no hay entidad, el jugador nunca se vuelve invisible. No se
+   * toca la invisibilidad de una poción.
+   */
+  syncVisibility() {
+    const p = this.player;
+    const t = system.currentTick;
+    try {
+      if (this.showing && this.cuerpo.get()) {
+        if (!this.invisOurs) {
+          const fx = p.getEffect('invisibility');
+          if (fx && fx.duration > INVIS_TICKS) return; // ya es invisible por una poción
+        }
+        if (!this.invisOurs || t >= this.invisUntil - 20) {
+          p.addEffect('invisibility', INVIS_TICKS, { amplifier: 0, showParticles: false });
+          this.invisOurs = true;
+          this.invisUntil = t + INVIS_TICKS;
+        }
+      } else if (this.invisOurs) {
+        this.invisOurs = false;
+        const fx = p.getEffect('invisibility');
+        if (fx && fx.duration <= INVIS_TICKS) p.removeEffect('invisibility');
+      }
+    } catch {
+      // jugador no válido
+    }
   }
 
   // ------------------------------------------------------------------
@@ -253,15 +313,13 @@ export class Piel {
       ch.set('pp_blk', next === 'block' ? this.blockIdx + 1 : 0);
       ch.set('pp_mob', next === 'mob' && mob ? mob.id : 0);
       ch.set('pp_xdir', 1);
-      ch.expr('pp_xt0', 'q.life_time');
-      ch.set('pp_hide', 1);
+      ch.time('pp_xt0');
       this.mob = next === 'mob' ? mob ?? null : null;
       if (b.shape !== LAYOUT.CUBE) b.setShape(LAYOUT.CUBE, { dur: 0.25, stag: 0.15, arc: 2, tum: 0 });
       else ch.flush();
     } else if (wasAlt) {
       ch.set('pp_xdir', -1);
-      ch.expr('pp_xt0', 'q.life_time');
-      ch.set('pp_hide', 0);
+      ch.time('pp_xt0');
       b.setShape(SHAPE[next], { delay: 0.2, dur: 0.35, stag: 0.3, arc: 3, tum: 0 });
       this.after(16, () => {
         if (this.form !== 'block' && this.form !== 'mob') {
@@ -299,7 +357,6 @@ export class Piel {
       const ch = this.ch;
       ch.set('pp_blk', 0);
       ch.set('pp_mob', 0);
-      ch.set('pp_hide', 0);
       ch.set('pp_jit', 0);
       ch.set('pp_spn', 0);
       this.form = 'cube';
@@ -332,8 +389,9 @@ export class Piel {
   // ------------------------------------------------------------------
 
   tick() {
-    const p = this.player;
     const t = system.currentTick;
+    // La entidad que dibuja: se crea si falta y se pega al jugador.
+    this.cuerpo.update();
     if (this.timers.length) {
       const due = this.timers.filter((x) => x.at <= t);
       this.timers = this.timers.filter((x) => x.at > t);
@@ -346,10 +404,6 @@ export class Piel {
       }
     }
     this.body.update();
-    if (p.dimension.id !== this.dimId) {
-      this.dimId = p.dimension.id;
-      this.after(20, () => this.ch.resync());
-    }
     if (this.reassembleAt && t >= this.reassembleAt && !this.body.busy) this.doReassemble();
 
     switch (this.form) {
@@ -368,12 +422,13 @@ export class Piel {
       const msg = this.hudMessage();
       if (msg) this.hud(msg);
     }
+    this.syncVisibility();
   }
 
   tickCube() {
     const p = this.player;
     const b = this.body;
-    if (this.broken || this.locked) return;
+    if (this.broken || this.locked || this.demo) return;
     const mv = p.inputInfo.getMovementVector();
     const vel = p.getVelocity();
     const hs = Math.hypot(vel.x, vel.z);
@@ -424,6 +479,7 @@ export class Piel {
   }
 
   tickBlock() {
+    if (this.demo) return;
     const p = this.player;
     const pos = this.disguisePos;
     if (!p.isSneaking || !pos || len(sub(p.location, pos)) > 0.2) {
@@ -831,6 +887,76 @@ export class Piel {
       }
       b.wobble(moves, 0.3);
     }
+  }
+
+  // ------------------------------------------------------------------
+  // /pixelpiel:prueba
+  // ------------------------------------------------------------------
+
+  /** Enseña cada cosa una tras otra (cuerpo, deshacerse, bloque, cerdo) y lo explica en el chat. */
+  prueba() {
+    const p = this.player;
+    /** @param {string} key @param {string[]} [w] */
+    const say = (key, w = []) => {
+      try {
+        p.sendMessage({ rawtext: [{ translate: key, with: w }] });
+      } catch {
+        // nada
+      }
+    };
+    if (this.demo || this.locked || this.broken) {
+      say('pixelpiel.test.busy');
+      return;
+    }
+    const e = this.cuerpo.get() ?? this.cuerpo.spawn();
+    if (!e) {
+      say('pixelpiel.test.no_entity', [this.cuerpo.error || '?']);
+      return;
+    }
+    say('pixelpiel.test.start');
+    if (this.form !== 'cube') this.changeForm('cube');
+    this.demo = true;
+    const b = this.body;
+    /** Espera a que el cuerpo esté entero y quieto. @param {() => void} fn */
+    const whenReady = (fn) => {
+      const go = () => {
+        if (!this.demo) return;
+        if (this.broken || b.busy || b.needSettle || b.anyLying()) this.after(10, go);
+        else fn();
+      };
+      go();
+    };
+    this.after(30, () => whenReady(() => {
+      say('pixelpiel.test.step1');
+      b.forceOn = true;
+      b.settle();
+      this.after(80, () => whenReady(() => {
+        say('pixelpiel.test.step2');
+        b.forceOn = false;
+        this.onExplosion(12, add(p.location, v3(0, -0.8, 0)));
+        this.after(60, () => whenReady(() => {
+          say('pixelpiel.test.step3');
+          const l = p.location;
+          this.blockIdx = Math.max(0, BLOCKS.findIndex((x) => x.key === 'stone'));
+          this.blockName = 'tile.stone.stone.name';
+          this.disguisePos = copy(l);
+          b.anchor = v3(Math.floor(l.x) + 0.5, l.y, Math.floor(l.z) + 0.5);
+          this.changeForm('block');
+          this.after(80, () => whenReady(() => {
+            say('pixelpiel.test.step4');
+            const pig = MOBS.find((m) => m.key === 'pig');
+            if (pig) this.changeForm('mob', pig);
+            this.after(80, () => whenReady(() => {
+              this.changeForm('cube');
+              this.after(40, () => {
+                this.demo = false;
+                say('pixelpiel.test.done', [String(this.cuerpo.spawns)]);
+              });
+            }));
+          }));
+        }));
+      }));
+    }));
   }
 
   /** Deshacerse en píxeles a voluntad (menú). */

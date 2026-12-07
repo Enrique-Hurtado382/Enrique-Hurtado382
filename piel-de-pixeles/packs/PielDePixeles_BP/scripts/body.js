@@ -7,7 +7,7 @@
 // hasta otro, con un retardo escalonado por racimo. Los extremos son formas
 // fijas (reposo, barca, blob, enjambre, cubo) o posiciones propias que se
 // calculan aquí: en el mundo (ancladas a un punto) o como desplazamiento en el
-// modelo. Todo se manda a los clientes por el canal Molang (net.js).
+// modelo. Todo se manda a la entidad pixelpiel:cuerpo por el canal de net.js.
 
 import { system } from '@minecraft/server';
 import { CLUSTERS, LAYOUT } from './data/clusters.js';
@@ -42,10 +42,13 @@ export const N = CLUSTERS.length;
 const R = LAYOUT.REST;
 
 export class Body {
-  /** @param {import('@minecraft/server').Player} player */
-  constructor(player) {
+  /**
+   * @param {import('@minecraft/server').Player} player
+   * @param {() => import('@minecraft/server').Entity|undefined} target entidad que dibuja el cuerpo
+   */
+  constructor(player, target) {
     this.player = player;
-    this.ch = new Channel(player);
+    this.ch = new Channel(target, () => (player.isValid ? player : undefined));
     /** Forma base (LAYOUT.*). */
     this.shape = R;
     /** Racimos tirados por el suelo: posición en el mundo de su centro. @type {(Vector3|null)[]} */
@@ -53,8 +56,10 @@ export class Body {
     /** @type {Vector3|null} */
     this.anchor = null;
     this.slim = false;
-    /** Esconde objetos y armadura aunque la forma sea el cubo (cuerpo destrozado). */
+    /** Cuerpo destrozado: todos los racimos van sueltos aunque la forma sea el cubo. */
     this.hideGear = false;
+    /** Enseña el cuerpo de píxeles aunque esté entero y quieto (prueba). */
+    this.forceOn = false;
     this.busyUntil = 0;
     this.needSettle = false;
     /** Posiciones de llegada del último viaje (px relativos al ancla). @type {number[][]|null} */
@@ -105,7 +110,7 @@ export class Body {
     const ch = this.ch;
     const g = { lf: this.shape, lt: this.shape, dur: 0.5, stag: 0, arc: 0, tum: 0, yo: 0, ra: 0, ...o };
     for (const k of /** @type {const} */ (['lf', 'lt', 'dur', 'stag', 'arc', 'tum', 'yo', 'ra'])) ch.set(`pp_${k}`, g[k]);
-    ch.expr('pp_t0', g.delay ? `q.life_time+${g.delay}` : 'q.life_time');
+    ch.time('pp_t0', g.delay ?? 0);
     if (this.anchor) {
       ch.set('pp_ax', this.anchor.x);
       ch.set('pp_ay', this.anchor.y);
@@ -161,7 +166,7 @@ export class Body {
     ch.set('pp_ra', 0);
     ch.set('pp_yo', 0);
     ch.set('pp_all', all);
-    ch.set('pp_on', all || lying);
+    ch.set('pp_on', all || lying || this.forceOn);
     ch.set('pp_dmg', lying);
     ch.flush();
   }

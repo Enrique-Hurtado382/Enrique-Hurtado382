@@ -3,7 +3,11 @@
 
 const cache = new Map();
 
-/** @param {string|number} expr */
+/**
+ * Compila una expresión (o una lista de sentencias, como las del pre_animation
+ * y las stop expressions) a una función (V, Q) → número.
+ * @param {string|number} expr
+ */
 export function compile(expr) {
   if (typeof expr === 'number') return () => expr;
   if (cache.has(expr)) return cache.get(expr);
@@ -12,11 +16,20 @@ export function compile(expr) {
     .replace(/\b(?:variable|v)\./g, 'V.')
     .replace(/\b(?:temp|t)\./g, 'T.')
     .replace(/\b(?:query|q)\./g, 'Q.');
-  if (!/\breturn\b/.test(js)) js = `return (${js});`;
+  // Una asignación suelta o varias sentencias: se ejecutan tal cual.
+  const statements = /;\s*$/.test(js.trim()) || /(^|[^=!<>])=([^=]|$)/.test(js);
+  if (!/\breturn\b/.test(js) && !statements) js = `return (${js});`;
   // eslint-disable-next-line no-new-func
   const fn = new Function('M', 'V', 'T', 'Q', js);
   const run = (V, Q = {}) => {
-    const VV = new Proxy(V, { get: (o, k) => (k in o ? o[k] : 0) });
+    // Como en Molang: una variable sin valor vale 0 y las comparaciones guardan 1/0.
+    const VV = new Proxy(V, {
+      get: (o, k) => (k in o ? o[k] : 0),
+      set: (o, k, v) => {
+        o[k] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+        return true;
+      },
+    });
     const r = fn(MATH, VV, {}, Q);
     return typeof r === 'boolean' ? (r ? 1 : 0) : r;
   };
@@ -32,6 +45,8 @@ export const MATH = {
   max: Math.max,
   min: Math.min,
   abs: Math.abs,
+  sqrt: Math.sqrt,
+  mod: (a, b) => a % b,
 };
 
 /** Evalúa un canal (número, expresión o [x,y,z]). */

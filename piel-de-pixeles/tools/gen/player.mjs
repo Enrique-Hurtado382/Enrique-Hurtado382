@@ -1,17 +1,18 @@
-// Cuerpo de píxeles del jugador.
+// Cuerpo de píxeles (lo dibuja la entidad acompañante pixelpiel:cuerpo).
 //
 // La geometría tiene dos copias de cada "racimo" de píxeles (celda de 2×2×2
 // píxeles de la skin):
-//   * Set A (ppa*): teselas de 1 píxel pegadas a los huesos vanilla (cabeza,
-//     brazos…), así que en "forma cubo" el cuerpo usa TODAS las animaciones
-//     vanilla (andar, atacar, agacharse, nadar…). Cada texel es su propia
-//     tesela, ligeramente desplazada hacia fuera: el cuerpo se ve hecho de
-//     píxeles sueltos.
+//   * Set A (ppa*): teselas de 1 píxel pegadas al esqueleto (cabeza, brazos…),
+//     que anda y mira como el jugador (animation.pixelpiel.pose). Cada texel es
+//     su propia tesela, ligeramente desplazada hacia fuera: el cuerpo se ve
+//     hecho de píxeles sueltos.
 //   * Set B (ppb*): un trozo 2×2×2 por racimo, libre (cuelga de pp_free, fuera
-//     de la jerarquía vanilla). Lo mueve la animación procedural: explosiones,
-//     barca, blob, enjambre…  Las posiciones las calcula el script y las manda
-//     al cliente como variables Molang.
+//     del esqueleto). Lo mueve la animación procedural: explosiones, barca,
+//     blob, enjambre…  Las posiciones las calcula el script y las manda al
+//     cliente como variables Molang.
 // Cuando un racimo se "suelta", se oculta en A y aparece en B.
+// Todo cuelga de pp_move → pp_yaw, que colocan y giran el cuerpo como el
+// jugador (ver FRAME_BONES en generate.mjs).
 
 import { rng, r3, ml } from '../lib/util.mjs';
 import { buildLayouts } from './layouts.mjs';
@@ -112,33 +113,21 @@ function tileCubes(part, o, s, cell, rand) {
 export function buildPlayer() {
   const rand = rng(20261206);
   const bones = [
-    { name: 'root', pivot: [0, 0, 0] },
+    { name: 'pp_move', pivot: [0, 0, 0] },
+    { name: 'pp_yaw', parent: 'pp_move', pivot: [0, 0, 0] },
+    { name: 'root', parent: 'pp_yaw', pivot: [0, 0, 0] },
     { name: 'waist', parent: 'root', pivot: [0, 12, 0] },
     { name: 'body', parent: 'waist', pivot: [0, 24, 0] },
     { name: 'head', parent: 'body', pivot: [0, 24, 0] },
-    { name: 'helmet', parent: 'head', pivot: [0, 24, 0] },
     { name: 'rightArm', parent: 'body', pivot: [-5, 22, 0] },
     { name: 'leftArm', parent: 'body', pivot: [5, 22, 0] },
-    { name: 'rightItem', parent: 'rightArm', pivot: [-6, 15, 1], locators: { lead_hold: [-6, 15, 1] } },
-    { name: 'leftItem', parent: 'leftArm', pivot: [6, 15, 1] },
-    { name: 'rightArmArmor', parent: 'rightArm', pivot: [-5, 22, 0] },
-    { name: 'leftArmArmor', parent: 'leftArm', pivot: [5, 22, 0] },
-    { name: 'bodyArmor', parent: 'body', pivot: [0, 24, 0] },
-    { name: 'belt', parent: 'body', pivot: [0, 24, 0] },
-    { name: 'cape', parent: 'body', pivot: [0, 24, -3] },
     { name: 'rightLeg', parent: 'root', pivot: [-1.9, 12, 0] },
     { name: 'leftLeg', parent: 'root', pivot: [1.9, 12, 0] },
-    { name: 'rightLegging', parent: 'rightLeg', pivot: [-1.9, 12, 0] },
-    { name: 'leftLegging', parent: 'leftLeg', pivot: [1.9, 12, 0] },
-    { name: 'rightBoot', parent: 'rightLeg', pivot: [-1.9, 12, 0] },
-    { name: 'leftBoot', parent: 'leftLeg', pivot: [1.9, 12, 0] },
-    { name: 'rightSock', parent: 'rightLeg', pivot: [-1.9, 12, 0] },
-    { name: 'leftSock', parent: 'leftLeg', pivot: [1.9, 12, 0] },
     { name: 'pparm_rw', parent: 'rightArm', pivot: [-5, 22, 0] },
     { name: 'pparm_rs', parent: 'rightArm', pivot: [-5, 22, 0] },
     { name: 'pparm_lw', parent: 'leftArm', pivot: [5, 22, 0] },
     { name: 'pparm_ls', parent: 'leftArm', pivot: [5, 22, 0] },
-    { name: 'pp_free', pivot: [0, 6, 0] },
+    { name: 'pp_free', parent: 'pp_yaw', pivot: [0, 6, 0] },
     { name: 'ppbf_rw', parent: 'pp_free', pivot: [0, 0, 0] },
     { name: 'ppbf_rs', parent: 'pp_free', pivot: [0, 0, 0] },
     { name: 'ppbf_lw', parent: 'pp_free', pivot: [0, 0, 0] },
@@ -207,8 +196,9 @@ export function buildPlayer() {
           identifier: 'geometry.pixelpiel.player',
           texture_width: 64,
           texture_height: 64,
-          visible_bounds_width: 10,
-          visible_bounds_height: 8,
+          // El enjambre vuela hasta ~48 bloques: el modelo no se recorta.
+          visible_bounds_width: 112,
+          visible_bounds_height: 64,
           visible_bounds_offset: [0, 1.5, 0],
         },
         bones,
@@ -217,8 +207,9 @@ export function buildPlayer() {
   };
 
   const baseBones = {
-    // En primera persona nunca se esconde nada (brazo y objeto en la mano).
-    root: { scale: '(v.pp_hide && !v.is_first_person) ? 0 : 1' },
+    // El esqueleto se esconde en las formas de bloque/mob y, para su dueño, en
+    // primera persona (la cámara está dentro de la cabeza).
+    root: { scale: '(v.pp_hide || v.pp_fp) ? 0 : 1' },
     // En las formas, el grupo libre se pega a paredes y techos (modo trepar).
     pp_free: {
       scale: 'v.pp_on ? 1 : 0',
@@ -234,21 +225,27 @@ export function buildPlayer() {
     ppbf_rs: { scale: 'v.pp_slim ? 1 : 0' },
     ppbf_ls: { scale: 'v.pp_slim ? 1 : 0' },
   };
-  // Objetos en la mano, capa y armadura desaparecen cuando el cuerpo cambia de forma.
-  for (const b of ['rightItem', 'leftItem', 'cape', 'helmet', 'bodyArmor', 'belt', 'rightArmArmor', 'leftArmArmor',
-    'rightLegging', 'leftLegging', 'rightBoot', 'leftBoot', 'rightSock', 'leftSock']) {
-    baseBones[b] = { scale: '(v.pp_all && !v.is_first_person) ? 0 : 1' };
-  }
   for (const core of cores) baseBones[core] = { scale: '(v.pp_dmg || v.pp_all) ? 0 : 1' };
+
+  // Andar y mirar como el jugador (mismas fórmulas que el juego base, con el
+  // paso v.pp_tcos y la inclinación v.pp_pitch que calcula la entidad).
+  const poseBones = {
+    head: { rotation: ['math.clamp(v.pp_pitch, -89, 89)', 0, 0] },
+    rightArm: { rotation: ['-v.pp_tcos', 0, 0] },
+    leftArm: { rotation: ['v.pp_tcos', 0, 0] },
+    rightLeg: { rotation: ['v.pp_tcos * 1.4', 0.1, 0.1] },
+    leftLeg: { rotation: ['v.pp_tcos * -1.4', -0.1, -0.1] },
+  };
 
   const animations = {
     format_version: '1.10.0',
     animations: {
       'animation.pixelpiel.base': { loop: true, bones: baseBones },
+      'animation.pixelpiel.pose': { loop: true, bones: poseBones },
       'animation.pixelpiel.seta': { loop: true, bones: setA },
       'animation.pixelpiel.setb': { loop: true, bones: setB },
-      // Animación vacía: el script la lanza con playAnimation y usa su
-      // stop_expression para escribir variables Molang en cada cliente.
+      // Animación vacía: el script la lanza con playAnimation sobre la entidad
+      // y usa su stop_expression para escribir variables Molang en cada cliente.
       'animation.pixelpiel.data': { loop: false, animation_length: 0.05, bones: { pp_data_dummy: { position: [0, 0, 0] } } },
     },
   };

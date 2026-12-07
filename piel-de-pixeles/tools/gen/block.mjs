@@ -14,9 +14,10 @@ export function buildBlock() {
   const chunkBones = [];
   const anim = {
     ppk_root: {
-      // El bloque no gira con el jugador: se alinea con el mundo y se queda
-      // clavado en su ancla (v.pp_ax..az).
-      position: ['v.pp_ox*v.pp_c+v.pp_oz*v.pp_s', 'v.pp_oy', 'v.pp_ox*v.pp_s-v.pp_oz*v.pp_c'],
+      // El bloque no gira: se alinea con el mundo y se queda clavado en su
+      // ancla (v.pp_ax..az). v.pp_k* es el ancla vista desde la entidad y
+      // v.pp_bc/v.pp_bn el giro de la propia entidad (ver generate.mjs).
+      position: ['v.pp_kx*v.pp_bc+v.pp_kz*v.pp_bn', 'v.pp_ky', 'v.pp_kx*v.pp_bn-v.pp_kz*v.pp_bc'],
       rotation: [0, '-q.body_y_rotation', 0],
       scale: ml(1 / PLAYER_SCALE),
     },
@@ -51,10 +52,9 @@ export function buildBlock() {
         // Los trozos salen del centro del bloque, de arriba abajo con algo de azar.
         const dl = r3(0.6 * ((N - 1 - cy) / (N - 1)) + 0.4 * rand());
         const off = [0 - center[0], 8 - center[1], 0 - center[2]].map((v) => v * 0.9);
-        const P = `t.k=math.clamp((v.pp_t-v.pp_xt0-${dl}*0.35)/0.25,0,1);t.e=t.k*t.k*(3-2*t.k);t.e=v.pp_xdir>0?t.e:1-t.e;`;
-        const sh = (a) => `v.pp_bj*0.15*math.sin(v.pp_t*${ml(200 + rand() * 200)}+${ml(rand() * 360)})`;
+        const P = `t.k=math.clamp((v.pp_t-v.pp_xt0-${dl}*0.35)/0.25,0,1);t.e=t.k*t.k*(3-2*t.k);t.e=v.pp_xd>0?t.e:1-t.e;`;
         anim[name] = {
-          position: off.map((o, a) => `${P}return ${ml(o)}*(1-t.e)+${sh(a)};`),
+          position: off.map((o) => `${P}return ${ml(o)}*(1-t.e);`),
           scale: `${P}return t.e;`,
         };
         chunkBones.push(name);
