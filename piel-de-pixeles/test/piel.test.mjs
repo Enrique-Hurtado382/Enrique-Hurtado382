@@ -30,7 +30,13 @@ function setup(extraBlocks = {}, over = {}) {
 }
 
 test('explosión fuerte: todo el cuerpo cae al suelo (también sobre una losa) y se recompone', () => {
-  const { player, piel, cl, run } = setup({ '1,64,0': 'minecraft:stone_slab', '1,64,1': 'minecraft:stone_slab', '0,64,1': 'minecraft:stone_slab' });
+  // Azar con semilla (prueba repetible) y losas en media llanura hacia donde salen volando.
+  let seed = 12345;
+  const realRandom = Math.random;
+  Math.random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const slabs = {};
+  for (let x = 1; x <= 9; x++) for (let z = -9; z <= 9; z++) slabs[`${x},64,${z}`] = 'minecraft:stone_slab';
+  const { player, piel, cl, run } = setup(slabs);
   piel.onExplosion(14, { x: -1, y: 64.5, z: -1 });
   cl.sync();
   assert.equal(player.movement, false, 'hecho pedazos: no se puede mover');
@@ -40,12 +46,13 @@ test('explosión fuerte: todo el cuerpo cae al suelo (también sobre una losa) y
     const { detached, w } = cl.where(i);
     assert.ok(detached);
     const bx = Math.floor(w.x), bz = Math.floor(w.z);
-    const slab = ['1,1', '1,0', '0,1'].includes(`${bx},${bz}`) && w.y > 64.25;
+    const slab = bx >= 1 && bx <= 9 && bz >= -9 && bz <= 9 && w.y > 64.25;
     const ground = slab ? 64.5 : 64;
     if (slab) onSlab++;
     assert.ok(Math.abs(w.y - (ground + 1 / K)) < 0.03, `racimo ${i} a y=${w.y.toFixed(3)} en ${bx},${bz}`);
   }
-  assert.ok(onSlab > 0, 'algún píxel tiene que caer sobre las losas');
+  Math.random = realRandom;
+  assert.ok(onSlab > 0 && onSlab < CLUSTERS.length, `en losas: ${onSlab}`);
   run(120);
   for (let i = 0; i < CLUSTERS.length; i++) assert.equal(cl.where(i).detached, false);
   assert.equal(cl.V.pp_on, 0);
@@ -189,6 +196,6 @@ test('reaparecer deja todo limpio', () => {
 test('en reposo se dibuja el modelo normal de la skin (sirve con cualquier skin)', () => {
   const { cl, run } = setup();
   run(2);
-  assert.equal(cl.V.pp_novox, 1);
+  assert.equal(cl.V.pp_vox, 0);
   assert.notEqual(cl.V.pp_on, 1);
 });

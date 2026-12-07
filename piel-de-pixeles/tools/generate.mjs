@@ -86,9 +86,10 @@ const thirdPerson = '!variable.is_first_person && !variable.map_face_icon && !qu
 desc.render_controllers = desc.render_controllers.flatMap((rc) => {
   if (rc['controller.render.player.third_person']) {
     return [
-      // Modelo vanilla solo si el jugador desactiva el cuerpo de píxeles.
-      { 'controller.render.player.third_person': `${thirdPerson} && variable.pp_novox && !variable.pp_on` },
-      { 'controller.render.pixelpiel.body': `${thirdPerson} && (!variable.pp_novox || variable.pp_on)` },
+      // Sin datos del script (vestidor, menús, cargando) todas las variables
+      // valen 0: entonces se dibuja SIEMPRE el modelo normal del juego.
+      { 'controller.render.player.third_person': `${thirdPerson} && !variable.pp_vox && !variable.pp_on` },
+      { 'controller.render.pixelpiel.body': `${thirdPerson} && (variable.pp_vox || variable.pp_on)` },
       { 'controller.render.pixelpiel.block_top': `${thirdPerson} && variable.pp_blk > 0` },
       { 'controller.render.pixelpiel.block_side': `${thirdPerson} && variable.pp_blk > 0` },
       { 'controller.render.pixelpiel.block_bottom': `${thirdPerson} && variable.pp_blk > 0` },

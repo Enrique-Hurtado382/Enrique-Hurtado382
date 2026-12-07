@@ -217,7 +217,8 @@ export function buildPlayer() {
   };
 
   const baseBones = {
-    root: { scale: 'v.pp_hide ? 0 : 1' },
+    // En primera persona nunca se esconde nada (brazo y objeto en la mano).
+    root: { scale: '(v.pp_hide && !v.is_first_person) ? 0 : 1' },
     // En las formas, el grupo libre se pega a paredes y techos (modo trepar).
     pp_free: {
       scale: 'v.pp_on ? 1 : 0',
@@ -236,7 +237,7 @@ export function buildPlayer() {
   // Objetos en la mano, capa y armadura desaparecen cuando el cuerpo cambia de forma.
   for (const b of ['rightItem', 'leftItem', 'cape', 'helmet', 'bodyArmor', 'belt', 'rightArmArmor', 'leftArmArmor',
     'rightLegging', 'leftLegging', 'rightBoot', 'leftBoot', 'rightSock', 'leftSock']) {
-    baseBones[b] = { scale: 'v.pp_all ? 0 : 1' };
+    baseBones[b] = { scale: '(v.pp_all && !v.is_first_person) ? 0 : 1' };
   }
   for (const core of cores) baseBones[core] = { scale: '(v.pp_dmg || v.pp_all) ? 0 : 1' };
 

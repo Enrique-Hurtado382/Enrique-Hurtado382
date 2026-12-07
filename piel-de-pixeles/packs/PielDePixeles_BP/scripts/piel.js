@@ -177,7 +177,7 @@ export class Piel {
   }
 
   applySettings() {
-    this.ch.set('pp_novox', !this.s.voxel);
+    this.ch.set('pp_vox', this.s.voxel);
     this.ch.set('pp_slim', this.s.slim);
     this.body.slim = this.s.slim;
     this.ch.flush();

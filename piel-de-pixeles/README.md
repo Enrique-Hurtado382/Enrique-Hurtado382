@@ -20,6 +20,7 @@ Está inspirado en las mecánicas del mod de Java *Skin Deep* que salen en los v
 1. Descarga [`dist/PielDePixeles.mcaddon`](dist/PielDePixeles.mcaddon) y ábrelo (doble clic en Windows, «Abrir con Minecraft» en móvil). Se importan los dos packs.
 2. Crea un mundo (o edita una copia de uno tuyo) y activa **Piel de Píxeles (comportamiento)** en *Packs de comportamiento*. El de recursos se activa solo.
 3. No hace falta activar ningún experimento: usa la API de scripts estable (`@minecraft/server` 2.11.0 y `@minecraft/server-ui` 2.3.0).
+4. **No lo pongas en «Recursos globales».** Va dentro del mundo. Si lo activas como recurso global también cambia el modelo del jugador en el vestidor y en los menús.
 
 Al entrar recibes el **Núcleo de píxeles**. Si lo pierdes, `/give @s pixelpiel:nucleo`.
 
@@ -68,6 +69,12 @@ Bedrock no deja hacer todo lo que hace un mod de Java, así que algunas cosas fu
 - Las formas de mob son visuales: sigues teniendo tu vida, tu inventario y tu tamaño.
 - **Choca con otros add-ons que cambien el modelo del jugador** (los que modifican `player.entity.json`): solo puede ganar uno.
 - El cuerpo de píxeles tiene muchos huesos (unos 535). Solo se dibuja durante los efectos y las formas, pero en móviles poco potentes puede bajar los FPS en esos momentos.
+
+### Si te ves invisible
+
+- Usa la última versión de `dist/PielDePixeles.mcaddon`. Las primeras versiones dibujaban el cuerpo de píxeles cuando el script todavía no había mandado nada (por ejemplo en el vestidor), y ahí salía invisible. Ahora, sin datos del script, siempre se dibuja el modelo normal.
+- Quita el pack de **Configuración → Recursos globales** y actívalo solo en el mundo.
+- Si dentro del mundo te ves invisible al deshacerte o en otra forma, activa en **Configuración → Creador** el registro de contenido en pantalla (*Content Log*) y manda una captura de los errores.
 
 ### Estado de las pruebas
 
